@@ -57,7 +57,7 @@ class SharedRouteTests(unittest.TestCase):
   self.assertEqual(len(state['Web'][KEY]['Handlers']),10)
   result=choose(state,HOST)
   self.assertEqual(result['status'],'shared_available')
-  self.assertEqual(result['prefix'],'/maccontrol')
+  self.assertEqual(result['prefix'],'/maccontrol-dot')
   self.assertEqual(len(result['missing']),3)
   self.assertEqual(len(state['Web'][KEY]['Handlers']),10)
  def test_legacy_root_endpoint_is_reused_unchanged(self):
@@ -72,30 +72,30 @@ class SharedRouteTests(unittest.TestCase):
 
  def test_prefix_collision_chooses_next(self):
   state=config()
-  state['Web'][KEY]['Handlers']['/maccontrol']={'Proxy':'http://127.0.0.1:9999'}
-  self.assertEqual(choose(state,HOST)['prefix'],'/maccontrol-2')
+  state['Web'][KEY]['Handlers']['/maccontrol-dot']={'Proxy':'http://127.0.0.1:9999'}
+  self.assertEqual(choose(state,HOST)['prefix'],'/maccontrol-dot-2')
  def test_shadow_path_and_unknown_config_rejected(self):
-  for path in ('/maccontrol/mcp','/maccontrol/auth/callback',
-               '/.well-known/oauth-authorization-server/maccontrol/extra'):
+  for path in ('/maccontrol-dot/mcp','/maccontrol-dot/auth/callback',
+               '/.well-known/oauth-authorization-server/maccontrol-dot/extra'):
    state=config()
    state['Web'][KEY]['Handlers'][path]={'Proxy':'http://127.0.0.1:9999'}
    with self.subTest(path=path):
-    self.assertEqual(analyze(state,HOST,'/maccontrol')['status'],'conflict')
+    self.assertEqual(analyze(state,HOST,'/maccontrol-dot')['status'],'conflict')
   for kind in ('Services','numeric'):
    state=config()
    if kind=='Services': state['Services']={'x':{}}
    else: state['TCP']['443']['HTTPS']=1
-   self.assertEqual(analyze(state,HOST,'/maccontrol')['status'],'conflict')
+   self.assertEqual(analyze(state,HOST,'/maccontrol-dot')['status'],'conflict')
 
 class SharedPublicationTests(unittest.TestCase):
  def publish(self,fake,confirmation='PUBLISH'):
-  auth={'public_url':'https://'+HOST+'/maccontrol','allowed_github_ids':['123']}
+  auth={'public_url':'https://'+HOST+'/maccontrol-dot','allowed_github_ids':['123']}
   with patch.object(setup_network,'run',side_effect=fake.run), \
        patch.object(setup_network,'_oauth_guard',return_value=auth), \
        patch.object(setup_network.sys.stdin,'isatty',return_value=True):
    return setup_network._enable_shared_funnel(
     '/Applications/Tailscale.app/Contents/MacOS/Tailscale',HOST,
-    '/maccontrol',Path('/example'),auth,input_fn=lambda _:confirmation)
+    '/maccontrol-dot',Path('/example'),auth,input_fn=lambda _:confirmation)
  def test_additive_transaction_and_repeated_install(self):
   fake=FakeFunnel()
   original=deepcopy(fake.state)
@@ -120,7 +120,7 @@ class SharedPublicationTests(unittest.TestCase):
   self.assertEqual(fake.state,config())
   self.assertFalse(any('--set-path=' in ' '.join(x) for x in fake.commands))
  def test_partial_failure_undoes_only_new_routes(self):
-  fake=FakeFunnel(fail=route_paths('/maccontrol')[1])
+  fake=FakeFunnel(fail=route_paths('/maccontrol-dot')[1])
   with self.assertRaisesRegex(RuntimeError,'rolled back'):
    self.publish(fake)
   self.assertEqual(fake.state,config())
@@ -133,12 +133,12 @@ class SharedPublicationTests(unittest.TestCase):
    if '--bg' in args:
     fake.state['Web'][KEY]['Handlers']['/aidom']={'Proxy':'http://127.0.0.1:9999'}
    return result
-  auth={'public_url':'https://'+HOST+'/maccontrol','allowed_github_ids':['123']}
+  auth={'public_url':'https://'+HOST+'/maccontrol-dot','allowed_github_ids':['123']}
   with patch.object(setup_network,'run',side_effect=concurrent), \
        patch.object(setup_network,'_oauth_guard',return_value=auth), \
        patch.object(setup_network.sys.stdin,'isatty',return_value=True):
    with self.assertRaisesRegex(RuntimeError,'rollback incomplete'):
-    setup_network._enable_shared_funnel('tailscale',HOST,'/maccontrol',
+    setup_network._enable_shared_funnel('tailscale',HOST,'/maccontrol-dot',
                                        Path('/example'),auth,
                                        input_fn=lambda _:'PUBLISH')
   self.assertEqual(fake.state['Web'][KEY]['Handlers']['/aidom'],
@@ -146,16 +146,16 @@ class SharedPublicationTests(unittest.TestCase):
   self.assertFalse(any('reset' in args for args in fake.commands))
 
  def test_partial_preexisting_owned_route_is_not_deleted(self):
-  fake=FakeFunnel(fail=route_paths('/maccontrol')[2])
-  fake.state['Web'][KEY]['Handlers']['/maccontrol']={'Proxy':backend_for('/maccontrol')}
+  fake=FakeFunnel(fail=route_paths('/maccontrol-dot')[2])
+  fake.state['Web'][KEY]['Handlers']['/maccontrol-dot']={'Proxy':backend_for('/maccontrol-dot')}
   with self.assertRaisesRegex(RuntimeError,'rolled back'):
    self.publish(fake)
-  self.assertEqual(fake.state['Web'][KEY]['Handlers']['/maccontrol'],{'Proxy':backend_for('/maccontrol')})
+  self.assertEqual(fake.state['Web'][KEY]['Handlers']['/maccontrol-dot'],{'Proxy':backend_for('/maccontrol-dot')})
   self.assertEqual({k:fake.state['Web'][KEY]['Handlers'][k] for k in OLD},OLD)
 
 class MountedOAuthTests(unittest.TestCase):
  def test_actual_fastmcp_discovery_issuer_and_401(self):
-  origin='https://'+HOST+'/maccontrol'
+  origin='https://'+HOST+'/maccontrol-dot'
   with tempfile.TemporaryDirectory() as temp:
    path=Path(temp)/'auth.json'
    data=sample_config()
@@ -165,14 +165,14 @@ class MountedOAuthTests(unittest.TestCase):
    app=create_remote_app(FastMCP('test',auth=build_auth(path)),
                          origin,**remote_http_options(origin))
    with TestClient(app,base_url='https://'+HOST) as client:
-    auth=client.get('/.well-known/oauth-authorization-server/maccontrol')
+    auth=client.get('/.well-known/oauth-authorization-server/maccontrol-dot')
     self.assertEqual(auth.status_code,200)
     self.assertEqual(auth.json()['issuer'],origin)
     self.assertEqual(auth.json()['token_endpoint'],origin+'/token')
-    resource=client.get('/.well-known/oauth-protected-resource/maccontrol/mcp')
+    resource=client.get('/.well-known/oauth-protected-resource/maccontrol-dot/mcp')
     self.assertEqual(resource.status_code,200)
     self.assertEqual(resource.json()['resource'],origin+'/mcp')
-    challenge=client.post('/maccontrol/mcp',json={'jsonrpc':'2.0'})
+    challenge=client.post('/maccontrol-dot/mcp',json={'jsonrpc':'2.0'})
     self.assertEqual(challenge.status_code,401)
     self.assertIn('WWW-Authenticate',challenge.headers)
     self.assertEqual(client.get('/.well-known/oauth-authorization-server').status_code,404)

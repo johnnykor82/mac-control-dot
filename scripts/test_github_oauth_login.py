@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Explicit owner-invoked browser OAuth smoke test for public Mac Control MCP.
 
-Must be run in the INSTALLED Mac Control MCP Server virtual environment, after the owner
+Must be run in the INSTALLED Mac Control Dot virtual environment, after the owner
 has configured public HTTPS and started the authenticated remote MCP endpoint.
 Runs the standard FastMCP OAuth flow in the user's browser, not a fake login.
 Never prints credentials or provider tokens.
@@ -17,7 +17,7 @@ import secrets
 from pathlib import Path
 import sys
 
-DEFAULT_ROOT = Path.home() / "MacControlMCP"
+DEFAULT_ROOT = Path.home() / "MacControlDot"
 
 
 async def verify_login(endpoint: str) -> dict:
@@ -27,7 +27,7 @@ async def verify_login(endpoint: str) -> dict:
     # OAuth performs standard MCP discovery, GitHub consent redirect and local
     # callback. A client-specific token is kept by the provider's token store.
     auth = OAuth(mcp_url=endpoint, scopes=["read:user"],
-                 client_name="Mac Control MCP Server Setup Verification",
+                 client_name="Mac Control Dot Setup Verification",
                  callback_timeout=180)
     async with Client(endpoint, auth=auth, init_timeout=210, timeout=30) as client:
         result = await client.call_tool("system_info", {})

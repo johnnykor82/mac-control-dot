@@ -2,16 +2,14 @@
 
 # Mac Control capabilities: modules and practical workflows
 
-Mac Control MCP Server connects an authorized AI assistant to the owner's Mac.
+Mac Control Dot connects an authorized AI assistant to the owner's Mac.
 It combines project files, Git, terminal sessions, SSH, native macOS GUI tools,
-browser automation through ChatBridge, and persistent Watcher coordination.
 This guide describes the development branch product, including the conditions under which
 its modules become usable. Tool availability does not prove that a dependency,
 account login, permission, or external connection has been configured.
 
 For exact arguments, see the [tool reference](TOOLS.md). For installation and
 connection, start with the [README](../README.md). For a complete coordinator and
-executor example, use the [Watcher guide](WATCHER_GUIDE.md).
 
 ## MCP tool trust metadata and screenshots
 
@@ -36,15 +34,13 @@ in Mac Control audit logs. The separate window-capture workflow is unchanged.
 | Agent workspace and audit viewer | Created/provisioned automatically | Connect an MCP client; open `mclog` when desired. |
 | Terminal and package tools | Tool implementations are included | Enable terminal access explicitly; install Homebrew or tmux where needed. |
 | Native GUI helper | Installed or verified and reused by default | Grant Accessibility and Screen Recording in macOS. |
-| ChatBridge integration | Reuses a compatible service or installs a pinned independent release | Google Chrome, supported provider APIs, and any required account login. |
-| Watcher | Provisioned with default ChatBridge setup | Sign in to ChatGPT; register projects and tasks. |
 | Remote MCP | Setup tools are included | Owner GitHub OAuth App, trusted public HTTPS, and real client authorization. |
 | SSH and downstream MCP connections | Client tools are included | Owner-specific hosts, identities, known hosts, and target configuration. |
 | SSH/SFTP file transfers | Upload, download, direct text creation and resumable streaming included in local/authorized remote MCP | Working OpenSSH alias/host, remote Python 3 and SFTP; strict CAS with non-cooperating remote writers is not guaranteed. |
 
 The experimental `background_native` module remains disabled in a normal install.
 FR-020 ports historical `background_app_*` into the existing signed
-`MacControlMCPServer.app` over its owner-only IPC, rather than requiring a second
+`MacControlDot.app` over its owner-only IPC, rather than requiring a second
 native executable or separate TCC authorization. Staged compilation and
 unit/security checks are complete, but live owner-TCC E2E, native soak and public
 GUI artifact acceptance are still pending. The seven APIs are not yet released.
@@ -172,7 +168,7 @@ No credentials or host inventory are copied into the installer.
 The helper exposes displays, windows, Accessibility trees, screenshots, app
 opening/focus, mouse actions, scrolling, key presses, text input, and title waits.
 These are useful when a desktop application has no suitable API or CLI.
-The helper is installed under `~/MacControlMCP/apps/MacControlMCPServer.app` by default.
+The helper is installed under `~/MacControlDot/apps/MacControlDot.app` by default.
 Its normal prebuilt installation does not require compiling Swift locally.
 
 macOS Accessibility and Screen Recording permissions are separate owner grants.
@@ -192,72 +188,6 @@ Screen captures and Accessibility content may expose any visible private data.
 make the requested change. Ask before sending or publishing the document.”
 Foreground GUI actions can affect the application the owner is using. Do not
 assume that a global key press or typing command is a background operation.
-
-## Browser sessions through the independent ChatBridge application
-
-`background_browser_*` tools create capability-protected browser sessions, navigate
-and act on pages, inspect snapshots, capture images, list authorized sessions,
-and close or reopen sessions. Actions include click, fill, press, scroll, and tab
-operations supported by ChatBridge. A session capability is private access material.
-
-Mac Control sends HTTP requests to ChatBridge; ChatBridge owns Chrome and its
-profiles. Mac Control does not run a separate Playwright browser or attach to CDP.
-The background API does not silently fall back to foreground GUI input. A website's
-login, UI structure, rate limits, or access challenge can still prevent a task.
-An uncertain action result needs reconciliation before another click or submission.
-
-**Example request:** “Read these three public product pages in background browser
-sessions and save a comparison in the workspace. Do not submit any forms.”
-A missing/incompatible ChatBridge API produces an error, not a second browser.
-See the [browser integration notes](CHATBRIDGE_BROWSER_MIGRATION.md); dated DEV
-status statements in older design documents are historical, not current guarantees.
-
-## ChatGPT conversation tools and orchestrator compatibility
-
-The retained `chrome_chat_*` and `chrome_orchestrator_*` names have a different
-purpose from general web browsing: they manage ChatGPT task/conversation mappings
-through ChatBridge's Sessions API. They can create/adopt a task chat, send a prompt,
-read or wait for a result, save a report, and maintain compatibility task state.
-`chrome_orchestrator_launch` checks the gateway rather than launching Chrome.
-Cleanup/archive operations follow the adapter's supported semantics, not arbitrary
-browser tab ownership. Use exact tool descriptions for their current behavior.
-
-This integration uses an authorized ChatGPT web session. It is unofficial and
-is not the official OpenAI API. A ChatGPT subscription, account permissions, model
-availability, or rate-limit capacity is not supplied by Mac Control.
-
-## Watcher: file reports and browser completion
-
-Watcher keeps project/task state in private SQLite and addresses notifications to
-the registered coordinator conversation. New installations start with empty state.
-It is a scheduler and delivery service, not an additional AI model or compute pool.
-
-File mode uses `watcher_register_file_task` and revisioned reports submitted through
-`watcher_submit_report`. Separate capabilities authorize submission and resumption.
-Reports are immutable, SHA256-checked UTF-8 files, up to 80 KiB each.
-`checkpoint` records progress; `needs_input`, `blocked`, and `completed` notify the
-coordinator. The coordinator reads the report, validates it, and acknowledges it.
-A blocked/input-needed file task resumes explicitly in the same executor chat.
-
-Browser mode uses `watcher_register_task` and ChatBridge's provider completion
-information. After a result is verified and acknowledged,
-`watcher_followup_browser_task` continues the same executor with a stable request
-key and preserved earlier reports. Exact session/chat identities are checked.
-An unknown delivery must not be blindly resent. See the [full guide](WATCHER_GUIDE.md).
-
-## Delayed checks, pause, and availability
-
-`watcher_schedule_wakeup` stores a delayed check for one verified conversation.
-An exact chat URL or verified `WC<16 lowercase hex>` marker identifies
-the destination. A marker is a locator, not permission to perform arbitrary work.
-Use list/get/cancel/ack tools to manage checks and explicit project pause/resume
-to control monitoring. One delayed check does not create a recurring automation.
-
-**Example request:** “In fifteen minutes, check this task's real result and report
-in this same conversation. Do not assume success from the executor's last message.”
-The Mac must be awake, logged in, and connected for browser delivery. SQLite state
-survives restarts; busy chats, provider cooldowns, or offline periods delay work.
-Idle Watcher iterations are local; ChatBridge alone performs browser operations.
 
 ## Downstream MCP connections and local diagnostics
 
@@ -295,7 +225,6 @@ See [mclog](MCLOG.md), [security](../SECURITY.md), and [installation contents](I
 The installer supports plan/install/setup/update/status/rollback/uninstall.
 Versioned releases and `current`/`previous` pointers support rollback; user data is
 preserved. Updates reuse a verified GUI helper by default to preserve its TCC
-identity. ChatBridge is automatically installed under ~/MacControlMCP/deps/ when missing; full removal also uninstalls this owned dependency. The software is experimental;
 check actual results, account access, and permissions before depending on a workflow.
 
 ## SSH/SFTP transfer support

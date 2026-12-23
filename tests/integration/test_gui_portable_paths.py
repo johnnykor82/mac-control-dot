@@ -105,7 +105,7 @@ do {
 
     def test_default_uses_the_current_users_home(self):
         result = self.resolve()
-        root = "/Users/new-owner/MacControlMCP/data"
+        root = "/Users/new-owner/MacControlDot/data"
         self.assertEqual(result, {"data": root, "socket": root + "/run/maccontrol-gui.sock",
                                   "captures": root + "/run/gui-captures/"})
 

@@ -15,7 +15,7 @@ class LaunchdOwnerPolicyTests(unittest.TestCase):
    self.tools["launchd_status"]("com.example.daemon",domain="system")
   self.assertIn("system/com.example.daemon",run.call_args.args[0])
  def test_restart_user_service_with_uid(self):
-  with patch.object(system_ops,"execute",return_value={"exit_code":0}) as run,patch.object(system_ops,"_managed_service",return_value=Mock(LABEL="org.maccontrol.mcpserver.remote")):
+  with patch.object(system_ops,"execute",return_value={"exit_code":0}) as run,patch.object(system_ops,"_managed_service",return_value=Mock(LABEL="org.maccontrol.dot.remote")):
    self.tools["launchd_restart"]("com.example.agent",domain="gui",uid=511)
   self.assertIn("gui/511/com.example.agent",run.call_args.args[0])
  def test_invalid_domain_rejected_no_launchctl(self):

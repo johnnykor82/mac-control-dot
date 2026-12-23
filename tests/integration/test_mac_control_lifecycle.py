@@ -1,4 +1,4 @@
-"""Offline verification of Mac Control MCP Server update, rollback, and uninstall safety."""
+"""Offline verification of Mac Control Dot update, rollback, and uninstall safety."""
 from __future__ import annotations
 
 import json
@@ -10,8 +10,12 @@ from unittest.mock import patch
 from scripts import install_mac_control as ic
 
 
-class MacControlMCPServerLifecycleTests(unittest.TestCase):
+class MacControlDotLifecycleTests(unittest.TestCase):
     def setUp(self):
+        # All service work is mocked and roots are disposable; emulate the platform guard only.
+        platform = patch("scripts.install_mac_control.sys.platform", "darwin")
+        platform.start()
+        self.addCleanup(platform.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -27,18 +31,20 @@ class MacControlMCPServerLifecycleTests(unittest.TestCase):
         self.addCleanup(guard.stop)
         # The host has real LaunchAgents. Treat this temporary install as
         # independent: it has no owned remote or Watcher service.
-        for function in ("_remote_plist_exists", "_watcher_plist_exists"):
+        for function in ("_remote_plist_exists",):
             service = patch.object(ic, function, return_value=False)
             service.start()
             self.addCleanup(service.stop)
         self.user = self.root / "data/workspace/do-not-delete.txt"
         self.user.write_text("keep")
-        (self.root / ".mac-control-installer-owned").write_text("owned")
+        (self.root / ".mac-control-dot-installer-owned").write_text("owned")
         self.first = self.release("one")
         self.second = self.release("two")
 
     def release(self, name):
         directory = self.root / "releases" / name
+        (directory / "src/mac_control").mkdir(parents=True, exist_ok=True)
+        (directory / "src/mac_control/dot_product.py").write_text("PRODUCT_ID = 'mac-control-dot'\n")
         path = directory / "bin/mac-control-stdio-mcp.sh"
         path.parent.mkdir(parents=True)
         path.write_text("#!/bin/sh\n")
@@ -65,7 +71,7 @@ class MacControlMCPServerLifecycleTests(unittest.TestCase):
         self.assertEqual(self.user.read_text(), "keep")
 
     def test_uninstall_rejects_without_installer_ownership(self):
-        (self.root / ".mac-control-installer-owned").unlink()
+        (self.root / ".mac-control-dot-installer-owned").unlink()
         with self.assertRaises(RuntimeError):
             ic.uninstall(self.root)
         self.assertTrue(self.second.exists())

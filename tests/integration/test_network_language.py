@@ -26,7 +26,7 @@ class NetworkLanguageTests(unittest.TestCase):
         self.assertEqual(result['status'], 'ready_for_oauth')
         self.assertEqual(result['route'], 'direct_https')
         self.assertIn('Do you have a public IP', output)
-        self.assertIn('Do not forward TCP 3201', output)
+        self.assertIn('Do not forward TCP 3211', output)
         self.assertIn('without a path or credentials', output)
         self.assertIsNone(re.search('[А-Яа-яЁё]', output))
 

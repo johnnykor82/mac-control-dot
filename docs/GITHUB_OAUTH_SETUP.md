@@ -1,6 +1,6 @@
-# GitHub OAuth setup for each Mac Control Mac Control MCP Server installation
+# GitHub OAuth setup for each Mac Control Mac Control Dot installation
 
-Mac Control Mac Control MCP Server uses GitHub **OAuth Apps** and FastMCP OAuthProxy, matching
+Mac Control Mac Control Dot uses GitHub **OAuth Apps** and FastMCP OAuthProxy, matching
 the existing Stable architecture. It does not require access to repositories.
 The user registers their own app, which has its own client ID and client
 secret. No shared secret is included in public releases.
@@ -13,7 +13,7 @@ match the host exactly. No localhost callback works for an external MCP client.
 
 ## Step-by-step onboarding
 
-From a verified Mac Control MCP Server checkout, first install the software. Then run:
+From a verified Mac Control Dot checkout, first install the software. Then run:
 
     python3 scripts/install_mac_control.py --github-oauth-guide --public-url https://YOUR-HTTPS-HOST
 
@@ -37,7 +37,7 @@ prompt. Never paste Client Secret into an AI conversation or command line.
 
 An owner-only file (0600) is created under:
 
-    ~/MacControlMCP/data/remote_auth.json
+    ~/MacControlDot/data/remote_auth.json
 
 Containing the client ID, client secret, numeric authorized owner ID,
 public URL and randomly generated JWT signing key. Existing secrets are
@@ -49,7 +49,7 @@ Check configuration without exposing credentials:
 
 ## Complete the OAuth sign-in
 
-Start the separate Mac Control MCP Server loopback remote endpoint:
+Start the separate Mac Control Dot loopback remote endpoint:
 
     ~/Library/Application\ Support/MacControl/MCPServer/current/bin/mac-control-remote-mcp.sh
 

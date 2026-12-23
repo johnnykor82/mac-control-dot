@@ -16,16 +16,22 @@ from scripts import install_mac_control
 
 class GuidedSetupTests(unittest.TestCase):
     def setUp(self):
+        # All service work is mocked and roots are disposable; emulate the platform guard only.
+        platform = patch("scripts.install_mac_control.sys.platform", "darwin")
+        platform.start()
+        self.addCleanup(platform.stop)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
         (self.root / "data").mkdir(mode=0o700)
-        marker = self.root / ".mac-control-installer-owned"
+        marker = self.root / ".mac-control-dot-installer-owned"
         marker.write_text("owned")
         marker.chmod(0o600)
         release = self.root / "releases/test-release"
         (release / "bin").mkdir(parents=True)
         (release / "bin/mac-control-stdio-mcp.sh").write_text("#!/bin/sh\n")
+        (release / "src/mac_control").mkdir(parents=True, exist_ok=True)
+        (release / "src/mac_control/dot_product.py").write_text("PRODUCT_ID = 'mac-control-dot'\n")
         (self.root / "current").symlink_to(release)
 
     def test_wizard_holds_common_lock_and_releases_it_on_interrupt(self):
@@ -41,7 +47,7 @@ class GuidedSetupTests(unittest.TestCase):
             pass
 
     def test_interactive_setup_rejects_missing_ownership_before_lock(self):
-        (self.root / ".mac-control-installer-owned").unlink()
+        (self.root / ".mac-control-dot-installer-owned").unlink()
         with patch.object(install_mac_control, "_lifecycle_lock") as lock:
             with self.assertRaises(RuntimeError):
                 guided_setup.setup(self.root, interactive=True, language="en")
@@ -56,7 +62,7 @@ class GuidedSetupTests(unittest.TestCase):
     def test_setup_revalidates_full_marker_permissions_after_lock_wait(self):
         @contextmanager
         def changed_while_waiting(root):
-            (root / ".mac-control-installer-owned").chmod(0o666)
+            (root / ".mac-control-dot-installer-owned").chmod(0o666)
             yield root
         with patch.object(install_mac_control, "_lifecycle_lock", side_effect=changed_while_waiting), \
              patch.object(guided_setup, "_setup_locked") as wizard:
@@ -228,7 +234,7 @@ class GuidedSetupTests(unittest.TestCase):
             self.assertFalse(guided_setup.gui_permissions(self.root, language="en", input_fn=lambda _: next(answers)))
         self.assertEqual([call.args[1] for call in gui.call_args_list],
                          ["status", "request_accessibility", "status", "status"])
-        self.assertIn("MacControlMCPServer.app", output.getvalue())
+        self.assertIn("MacControlDot.app", output.getvalue())
         self.assertIn("+", output.getvalue())
 
     def test_gui_legacy_unknown_operation_falls_back_only_once(self):

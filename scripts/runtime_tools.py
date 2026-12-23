@@ -36,7 +36,6 @@ def find_uv() -> Optional[str]:
     ]
     if platform.system() == "Darwin":
         target = "aarch64-apple-darwin" if native else "x86_64-apple-darwin"
-        candidates.append(Path.home() / ".local/share/chatbridge/tools/uv" / target / "uv")
     for candidate in dict.fromkeys(candidates):
         if not candidate.is_file() or not os.access(candidate, os.X_OK):
             continue

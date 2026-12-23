@@ -40,7 +40,7 @@ def verify_local_oauth(root, origin, *, language=None):
     from urllib.parse import urlsplit
     prefix = urlsplit(origin).path.rstrip("/")
     request = urllib.request.Request(
-        "http://127.0.0.1:3201/.well-known/oauth-authorization-server" + prefix,
+        "http://127.0.0.1:3211/.well-known/oauth-authorization-server" + prefix,
         headers={"Accept": "application/json"},
     )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -59,7 +59,7 @@ def _gui_call(root, operation):
     python = current / ".venv/bin/python"
     data = root / "data"
     env = {**os.environ, "MAC_CONTROL_DATA_ROOT": str(data),
-           "MAC_CONTROL_GUI_APP": str(root / "apps/MacControlMCPServer.app"),
+           "MAC_CONTROL_GUI_APP": str(root / "apps/MacControlDot.app"),
            "PYTHONPATH": str(current / "src"), "PYTHONNOUSERSITE": "1"}
     code = ("import json\nfrom mac_control.legacy_handlers.gui_ops import _call\n"
             "try:\n    v=_call(" + repr(operation) + ", timeout=90)\n"
@@ -121,9 +121,9 @@ def gui_permissions(root, *, input_fn=input, language=None):
             state = _gui_call(root, "status")
             if state.get(key):
                 continue
-        print(tr(label + " permission is not yet confirmed for MacControlMCPServer.app.", "Разрешение " + label + " пока не подтверждено для MacControlMCPServer.app."))
-        print(tr("Enable Mac Control MCP Server in System Settings → Privacy & Security → " + label + ".", "Включите Mac Control MCP Server в Системные настройки → Конфиденциальность и безопасность → " + label + "."))
-        print(tr("If the app is missing, click + and select ~/MacControlMCP/apps/MacControlMCPServer.app.", "Если приложения нет в списке, нажмите + и выберите ~/MacControlMCP/apps/MacControlMCPServer.app."))
+        print(tr(label + " permission is not yet confirmed for MacControlDot.app.", "Разрешение " + label + " пока не подтверждено для MacControlDot.app."))
+        print(tr("Enable Mac Control Dot in System Settings → Privacy & Security → " + label + ".", "Включите Mac Control Dot в Системные настройки → Конфиденциальность и безопасность → " + label + "."))
+        print(tr("If the app is missing, click + and select ~/MacControlDot/apps/MacControlDot.app.", "Если приложения нет в списке, нажмите + и выберите ~/MacControlDot/apps/MacControlDot.app."))
         if not assistant_launched:
             try:
                 opened = subprocess.run(["/usr/bin/open", "x-apple.systempreferences:com.apple.preference.security?" + pane],
@@ -136,7 +136,7 @@ def gui_permissions(root, *, input_fn=input, language=None):
         if answer in ("s", "skip", "q"):
             return False
         if key == "screen_capture_trusted":
-            print(tr("Restarting Mac Control MCP Server to refresh the screen recording permission.", "Перезапускаем Mac Control MCP Server, чтобы обновить состояние разрешения записи экрана."))
+            print(tr("Restarting Mac Control Dot to refresh the screen recording permission.", "Перезапускаем Mac Control Dot, чтобы обновить состояние разрешения записи экрана."))
             state = _restart_gui(root)
         else:
             state = _gui_call(root, "status")
@@ -150,7 +150,7 @@ def _validate_setup_install(root):
     directory = root.stat()
     if directory.st_uid != os.getuid() or directory.st_mode & 0o022:
         raise RuntimeError("Install root has unsafe ownership or permissions")
-    marker = root / ".mac-control-installer-owned"
+    marker = root / ".mac-control-dot-installer-owned"
     if not marker.exists() or marker.is_symlink():
         raise RuntimeError("Install ownership marker missing; interactive setup stopped")
     info = marker.lstat()

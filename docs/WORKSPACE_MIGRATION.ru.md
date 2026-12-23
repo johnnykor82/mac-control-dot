@@ -2,7 +2,7 @@
 
 ## Устройство
 
-Установка `~/MacControlMCP/` содержит версии, GUI, зависимости, настройки,
+Установка `~/MacControlDot/` содержит версии, GUI, зависимости, настройки,
 служебные журналы, временное состояние и резервные копии самого Mac Control.
 Проекты, исходники, пользовательские базы и результаты работы агентов
 хранятся отдельно, по умолчанию в `~/AgentWorkspace/`:
@@ -27,10 +27,10 @@
 ## Команды
 
 ```sh
-maccontrol workspace status
-maccontrol workspace set /Volumes/ExternalDisk/AgentWorkspace
-maccontrol workspace inventory --from ~/chatgpt-mcp/workspace
-maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server
+maccontrol-dot workspace status
+maccontrol-dot workspace set /Volumes/ExternalDisk/AgentWorkspace
+maccontrol-dot workspace inventory --from ~/chatgpt-mcp/workspace
+maccontrol-dot workspace migrate --from ~/chatgpt-mcp/workspace --name old-server
 ```
 
 `workspace migrate` без `--execute` выполняет только dry-run, оценивает размер,
@@ -38,7 +38,7 @@ maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server
 путь источника. Для явного копирования:
 
 ```sh
-maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server --execute --yes
+maccontrol-dot workspace migrate --from ~/chatgpt-mcp/workspace --name old-server --execute --yes
 ```
 
 Содержимое будет скопировано в `~/AgentWorkspace/projects/old-server/`.
@@ -55,8 +55,8 @@ maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server --
 
 ## Обновление, откат и удаление
 
-`maccontrol update` не меняет `workspace_root` и не переносит проекты.
-`maccontrol rollback` сохраняет конфигурацию; откат на старый релиз,
+`maccontrol-dot update` не меняет `workspace_root` и не переносит проекты.
+`maccontrol-dot rollback` сохраняет конфигурацию; откат на старый релиз,
 который ещё не поддерживает внешний workspace, блокируется, чтобы не
 скрывать проекты от агента. `uninstall` сохраняет все пользовательские файлы.
 `uninstall --all` удаляет только собственную установку и её data, но
@@ -66,11 +66,11 @@ maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server --
 
 В существующей установке с непустой старой рабочей папкой Mac Control
 сохраняет прежний путь до явного переключения. Пользовательские данные
-**не перемещаются автоматически**. `maccontrol workspace set` только
+**не перемещаются автоматически**. `maccontrol-dot workspace set` только
 меняет путь; перемещение выполняется отдельной командой.
 
 Отключённый внешний диск не заменяется автоматически локальной пустой папкой.
-Нужно снова подключить том и проверить `maccontrol workspace status`.
+Нужно снова подключить том и проверить `maccontrol-dot workspace status`.
 
 ### Порядок миграции старого сервера
 
@@ -85,12 +85,3 @@ maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server --
 
 В beta.22 не запускаются операции над production, Tailscale,
 существующими VPS/SSH-серверами и сторонними сервисами.
-
-### Отчёты Watcher
-
-Новые пользовательские отчёты Watcher сохраняются во внешних каталогах
-`workspace_root/artifacts/watcher-results/` и
-`workspace_root/artifacts/watcher-reports/`. Служебная SQLite-база,
-блокировки и настройки Watcher остаются внутри каталога Mac Control.
-Старые отчёты продолжают читаться по прежним путям — обновление и
-смена workspace_root не перемещают их автоматически.

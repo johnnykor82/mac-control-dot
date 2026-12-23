@@ -16,7 +16,7 @@ from pathlib import Path
 
 from mac_control.legacy_adapter import inspect_existing_handlers
 from scripts.dev_mcp_server import make_server
-from mac_control import background_browser_ops, background_native_ops
+from mac_control import background_native_ops
 
 
 def _raises(fn) -> list[dict[str, str]]:
@@ -47,7 +47,7 @@ def _module_inventory() -> list[dict]:
     root = Path(__file__).resolve().parents[1] / "src/mac_control"
     paths = sorted((root / "legacy_handlers").glob("*.py"))
     paths += [root / part for part in (
-        "maintenance_ops.py", "background_browser_ops.py",
+        "maintenance_ops.py",
         "background_native_ops.py")]
     modules = []
     for path in paths:
@@ -73,8 +73,7 @@ async def audit() -> dict:
     frozen = inspect_existing_handlers()
     # Inventory the full supported set, including opt-in tools, without
     # modifying persistent feature_flags or executing any tool handler.
-    with patch.object(background_browser_ops, "enabled", return_value=True), \
-         patch.object(background_native_ops, "enabled", return_value=True):
+    with patch.object(background_native_ops, "enabled", return_value=True):
         registered = await make_server(include_mutations=True).list_tools()
     results = []
     for tool in sorted(registered, key=lambda t: t.name):
@@ -93,7 +92,7 @@ async def audit() -> dict:
             "parameters": sorted(props),
             "exceptions": issues,
         })
-    if len(frozen) != 112 or not set(frozen) <= {r["name"] for r in results}:
+    if len(frozen) != 73 or not set(frozen) <= {r["name"] for r in results}:
         raise AssertionError("Frozen operations missing or changed")
     raised = Counter(e["type"] for item in results for e in item["exceptions"])
     return {
@@ -126,9 +125,9 @@ def render_markdown(data: dict) -> str:
         "Автоматически воспроизводимый аудит исходников и схем MCP; без вызова",
         "инструментов, доступа к пользовательским аргументам и изменения production.",
         "",
-        f"- Всего: **{len(tools)}** инструментов (112 frozen, {len(tools)-112} дополнительных).",
+        f"- Всего: **{len(tools)}** инструментов ({data['summary']['frozen']} frozen, {data['summary']['additional']} дополнительных).",
         "- Опциональные background-инструменты зарегистрированы только в памяти.",
-        "- Статические исключения из 20 модулей: " + ", ".join(
+        f"- Статические исключения из {len(data['module_inventory'])} модулей: " + ", ".join(
             f"{name}={count}" for name, count in sorted(counts.items())) + ".",
         f"- Не классифицированных статических сообщений: **{len(unclassified)}**.",
         "- Статические raise-сайты не являются доказательством ошибки параметра;",

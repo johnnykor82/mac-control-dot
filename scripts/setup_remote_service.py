@@ -27,9 +27,9 @@ try:
 except ImportError:
     from setup_github_oauth import check as check_oauth
 
-DEFAULT_ROOT = Path.home() / "MacControlMCP"
-LABEL = "org.maccontrol.mcpserver.remote"
-PORT = 3201
+DEFAULT_ROOT = Path.home() / "MacControlDot"
+LABEL = "org.maccontrol.dot.remote"
+PORT = 3211
 POLL_COUNT = 40
 POLL_INTERVAL = 0.25
 
@@ -56,7 +56,7 @@ def _layout(root: Path, launch_agents: Path | None) -> tuple[Path, Path, dict]:
         raise RuntimeError("Remote autostart requires a non-root macOS login user")
     root = _safe_path(root)
     _owned(root, directory=True)
-    _owned(root / ".mac-control-installer-owned")
+    _owned(root / ".mac-control-dot-installer-owned")
     _owned(root / "data", directory=True, private=True)
     releases = root / "releases"
     _owned(releases, directory=True)
@@ -88,7 +88,7 @@ def _layout(root: Path, launch_agents: Path | None) -> tuple[Path, Path, dict]:
         "EnvironmentVariables": {"MAC_CONTROL_REMOTE_PORT": str(PORT)},
         "StandardOutPath": str(logs / "remote-mcp.stdout.log"),
         "StandardErrorPath": str(logs / "remote-mcp.stderr.log"),
-        "MacControlInstallRoot": str(root),
+        "MacControlDotInstallRoot": str(root),
     }
     for key in ("StandardOutPath", "StandardErrorPath"):
         logfile = Path(config[key])
@@ -187,7 +187,7 @@ def _assert_port_free() -> None:
         try:
             probe.bind(("127.0.0.1", PORT))
         except OSError:
-            raise RuntimeError("Loopback port 3201 is occupied; existing process preserved") from None
+            raise RuntimeError("Loopback port 3211 is occupied; existing process preserved") from None
 
 
 def _prepare_logs(expected: dict) -> None:
@@ -229,7 +229,7 @@ def _wait_ready(public_url: str) -> None:
         if _endpoint_ready(public_url):
             return
         time.sleep(POLL_INTERVAL)
-    raise RuntimeError("Authenticated remote service did not become ready on loopback 3201")
+    raise RuntimeError("Authenticated remote service did not become ready on loopback 3211")
 
 
 def _stop_owned(plist: Path, expected: dict) -> None:
@@ -260,7 +260,7 @@ def status(root: Path = DEFAULT_ROOT, *, launch_agents: Path | None = None) -> d
         "status": ("running" if job and job["state"] == "running" else
                    "loaded" if job else "installed" if installed else "not_installed"),
         "label": LABEL, "plist": str(plist), "domain": "gui/" + str(os.getuid()),
-        "listen": "127.0.0.1:3201", "run_at_login": installed,
+        "listen": "127.0.0.1:3211", "run_at_login": installed,
         "pid": job["pid"] if job else None,
         "authenticated_endpoint_verified": False,
         "public_endpoint_published": False,
@@ -299,7 +299,7 @@ def _ensure(root: Path, launch_agents: Path | None, *, require_installed: bool) 
             raise RuntimeError("Remote service start failed; prior LaunchAgent state restored") from error
     return {
         "status": "running", "label": LABEL, "plist": str(plist),
-        "domain": "gui/" + str(os.getuid()), "listen": "127.0.0.1:3201",
+        "domain": "gui/" + str(os.getuid()), "listen": "127.0.0.1:3211",
         "created_plist": not installed, "run_at_login": True,
         "authenticated_endpoint_verified": True,
         "github_oauth_login_verified": False,

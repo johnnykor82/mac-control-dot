@@ -132,7 +132,7 @@ def _owned_preflight(root: Path, release: Path) -> None:
 
 
 def _spawn(root: Path, release: Path, job_id: str,
-           with_chatbridge: bool, lock_fd: int) -> int:
+           lock_fd: int) -> int:
     executable = release / "scripts/self_update_watchdog.py"
     if executable.is_symlink() or not executable.is_file():
         raise RuntimeError("Installed self-update watchdog unavailable")
@@ -146,17 +146,14 @@ def _spawn(root: Path, release: Path, job_id: str,
     child = subprocess.Popen(
         [sys.executable, "-P", "-B", str(executable), "--worker",
          "--root", str(root), "--baseline", str(release),
-         "--job-id", job_id, "--lock-fd", str(lock_fd),
-         "--with-chatbridge" if with_chatbridge else "--without-chatbridge"],
+         "--job-id", job_id, "--lock-fd", str(lock_fd)],
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL, cwd=release, env=env,
         close_fds=True, pass_fds=(lock_fd,), start_new_session=True)
     return int(child.pid)
 
 
-def start(root: Path, release: Path, with_chatbridge: bool = False) -> dict:
-    if type(with_chatbridge) is not bool:
-        raise ValueError("with_chatbridge must be boolean")
+def start(root: Path, release: Path) -> dict:
     root = Path(root).expanduser().absolute().resolve()
     release = Path(release).resolve()
     _owned_preflight(root, release)
@@ -185,11 +182,10 @@ def start(root: Path, release: Path, with_chatbridge: bool = False) -> dict:
         job_id = secrets.token_hex(12)
         record = {"job_id": job_id, "state": "scheduled",
                   "stage": "starting", "pid": 0,
-                  "started_at": int(time.time()),
-                  "with_chatbridge": with_chatbridge}
+                  "started_at": int(time.time())}
         _record(root, record)
         try:
-            pid = _spawn(root, release, job_id, with_chatbridge, fd)
+            pid = _spawn(root, release, job_id, fd)
         except (OSError, RuntimeError):
             _record(root, {**record, "state": "failed", "stage": "spawn",
                            "reason": "WATCHDOG_START_FAILED"})

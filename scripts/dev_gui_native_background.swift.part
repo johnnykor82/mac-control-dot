@@ -1,5 +1,5 @@
 // Port of the owner-authored native AX backend (Git 8f9edaa) into the
-// existing signed MacControlMCPServer.app TCC identity.
+// existing signed MacControlDot.app TCC identity.
 // All session tokens and revocation remain in the Python broker.
 struct NativeError: Error, CustomStringConvertible {
     let code: String

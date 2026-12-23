@@ -15,7 +15,7 @@ class ExternalWorkspaceTests(unittest.TestCase):
     def setUp(self):
         temporary=tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.root=Path(temporary.name).resolve()/"MacControlMCP"
+        self.root=Path(temporary.name).resolve()/"MacControlDot"
         self.data=self.root/"data"
         self.data.mkdir(parents=True)
         self.external=self.root.parent/"AgentWorkspace"
@@ -85,7 +85,7 @@ class ExternalWorkspaceTests(unittest.TestCase):
             wc.set_root(self.data,link,self.root)
 
     def test_cli_status_and_set(self):
-        (self.root/".mac-control-installer-owned").write_text("owned")
+        (self.root/".mac-control-dot-installer-owned").write_text("owned")
         outside=self.root.parent/"custom"
         self.assertEqual(manager.main(["--root",str(self.root),"workspace","set",str(outside)]),0)
         self.assertTrue(outside.is_dir())
@@ -152,11 +152,10 @@ class ExternalWorkspaceTests(unittest.TestCase):
         self.data.chmod(0o700)
         keep=self.external/"projects"/"critical.txt"
         keep.write_text("must survive full removal")
-        (self.root/".mac-control-installer-owned").write_text("owned")
+        (self.root/".mac-control-dot-installer-owned").write_text("owned")
         (self.root/"releases").mkdir()
-        with patch.object(installer,"DEFAULT_ROOT",self.root), \
+        with patch.object(installer.sys,"platform","darwin"), patch.object(installer,"DEFAULT_ROOT",self.root), \
              patch.object(setup_network,"assert_public_route_safe_for_uninstall",return_value=None), \
-             patch.object(installer,"_remove_managed_chatbridge",return_value=False), \
              patch.object(installer,"_uninstall_locked",return_value={"removed_releases":0}):
             report=installer.purge(self.root)
         self.assertEqual(report["status"],"purged")
@@ -169,7 +168,7 @@ class ExternalWorkspaceTests(unittest.TestCase):
         old=self.root/"releases/previous"
         old.mkdir(parents=True)
         (self.root/"previous").symlink_to(old, target_is_directory=True)
-        with patch.object(installer,"_verified_release",return_value=old), \
+        with patch.object(installer.sys,"platform","darwin"), patch.object(installer,"_verified_release",return_value=old), \
              patch.object(installer,"smoke") as smoke:
             with self.assertRaisesRegex(RuntimeError,"lacks external workspace support"):
                 installer.rollback(self.root)

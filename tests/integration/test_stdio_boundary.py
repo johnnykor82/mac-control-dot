@@ -18,7 +18,7 @@ class StdioBoundaryTests(unittest.TestCase):
         async def tools(server):
             return await server.list_tools()
         http = asyncio.run(tools(make_server()))
-        with patch("mac_control.background_browser_ops.enabled",return_value=False), patch("mac_control.background_native_ops.enabled",return_value=False):
+        with patch("mac_control.background_native_ops.enabled",return_value=False):
             stdio = asyncio.run(tools(make_server(include_mutations=True)))
         web = {t.name:t.annotations.read_only_hint for t in http}
         local = {t.name:t.annotations.read_only_hint for t in stdio}
@@ -38,7 +38,7 @@ class StdioBoundaryTests(unittest.TestCase):
         for name in LOCAL_BRIDGE_READ_OPERATIONS:
             self.assertTrue(local[name])
             self.assertNotIn(name,web)
-        self.assertEqual(len(stdio),128)
+        self.assertEqual(len(stdio),89)
         legacy = inspect_existing_handlers()
         for n in LOCAL_MUTATION_OPERATIONS:
             self.assertIn(n,legacy)

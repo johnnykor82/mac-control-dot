@@ -224,7 +224,7 @@ class MaintenanceTests(unittest.TestCase):
         command = self.tools['custom_command']
         operations = asyncio.run(query())['operations']
         names = {x['name'] for x in operations}
-        self.assertIn('watcher_status', names)
+        self.assertNotIn('watcher_status', names)
         self.assertIn('fs_write', names)
         (self.workspace / 'command_plugins.py').write_text('raise Exception("DO NOT LOAD")')
         with self.assertRaises(PermissionError):
@@ -254,7 +254,7 @@ class MaintenanceTests(unittest.TestCase):
              patch.object(enabled, 'DATA_ROOT', self.data):
             names = {x['name'] for x in asyncio.run(self.tools['custom_query']())['operations']}
             self.assertIn('fs_read', names)
-            for name in ('gui_screenshot', 'watcher_status', 'chrome_chat_read'):
+            for name in ('gui_screenshot', 'terminal_list', 'gui_windows'):
                 self.assertIn(name, names)
 
     def test_shipped_helper_import_works_outside_release_working_directory(self):
@@ -263,13 +263,13 @@ class MaintenanceTests(unittest.TestCase):
                                                     str(maintenance.RELEASE_ROOT / 'scripts')))
         result = subprocess.run([sys.executable, '-P', '-B', '-c',
             'from mac_control.maintenance_ops import _service_helper; '
-            'assert _service_helper().LABEL == "org.maccontrol.mcpserver.remote"'],
+            'assert _service_helper().LABEL == "org.maccontrol.dot.remote"'],
             cwd=self.root, env=environment, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_owned_service_checks_exact_plist_and_preserves_foreign_job(self):
         from scripts import setup_remote_service as service
-        marker = self.root / '.mac-control-installer-owned'
+        marker = self.root / '.mac-control-dot-installer-owned'
         marker.write_text('owned')
         release = self.root / 'releases/test'
         (release / 'bin').mkdir(parents=True)

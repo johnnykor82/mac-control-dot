@@ -85,10 +85,9 @@ def _poll_health(root: Path, timeout: float = 45,
         time.sleep(min(1.0, remaining))
 
 
-def _update(root: Path, baseline: Path, with_chatbridge: bool) -> int:
+def _update(root: Path, baseline: Path) -> int:
     command = [sys.executable, str(baseline / "scripts/maccontrol_manager.py"),
-               "--root", str(root), "update",
-               "--with-chatbridge" if with_chatbridge else "--without-chatbridge"]
+               "--root", str(root), "update"]
     try:
         result = subprocess.run(command, cwd=baseline, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -112,37 +111,7 @@ def _rollback(root: Path, baseline: Path) -> None:
         start(root)
 
 
-def _verify_latest_owned_chatbridge(root: Path) -> bool:
-    """Do not report successful coupled update until ChatBridge really is latest.
-
-    Uses only the previously installed trusted dependency implementation and
-    the owner's exact managed source/LaunchAgent paths. A version number or
-    reachable service on a foreign port is never sufficient evidence.
-    """
-    from scripts import setup_chatbridge_dependency as bridge
-
-    bridge.verify_managed_install(root)
-    current = bridge.managed_installed_runtime_version(root)
-    if not isinstance(current, str):
-        return False
-    source, _prefix, _data = bridge.managed_paths(root)
-    manifest = source / "pyproject.toml"
-    if (source.is_symlink() or manifest.is_symlink()
-            or not manifest.is_file()):
-        return False
-    version = re.search(r'^version = "(0[.]2[.]0b[0-9]+)"$', manifest.read_text(),
-                        re.MULTILINE)
-    if version is None or version.group(1) != current:
-        return False
-    latest = bridge.latest_published_release()
-    if bridge.should_upgrade_chatbridge(current, latest["version"]):
-        return False
-    # verify_managed_install and managed_installed_runtime_version are already
-    # bound to the managed root, not to a caller-provided HTTP endpoint.
-    return True
-
-
-def run_transaction(root: Path, baseline: Path, with_chatbridge: bool,
+def run_transaction(root: Path, baseline: Path,
                     report, *, health_timeout: float = 45) -> str:
     """Independent transaction: only verified baseline may be restored."""
     try:
@@ -152,7 +121,7 @@ def run_transaction(root: Path, baseline: Path, with_chatbridge: bool,
         if initial_pid is None:
             raise RuntimeError("PREFLIGHT_PID_UNAVAILABLE")
         report("updating")
-        code = _update(root, baseline, with_chatbridge)
+        code = _update(root, baseline)
         if code != 0:
             raise RuntimeError("UPDATE_COMMAND_FAILED")
         # An update may be an idempotent no-op; otherwise verify its ancestry.
@@ -165,8 +134,6 @@ def run_transaction(root: Path, baseline: Path, with_chatbridge: bool,
         if not _poll_health(root, timeout=health_timeout,
                             old_pid=initial_pid if current != baseline else None):
             raise RuntimeError("NEW_RELEASE_UNHEALTHY")
-        if with_chatbridge and not _verify_latest_owned_chatbridge(root):
-            raise RuntimeError("OWNED_CHATBRIDGE_NOT_LATEST")
         report("verified")
         return "succeeded"
     except BaseException:
@@ -186,8 +153,7 @@ def run_transaction(root: Path, baseline: Path, with_chatbridge: bool,
             return "rollback_failed"
 
 
-def worker(root: Path, baseline: Path, job_id: str,
-           with_chatbridge: bool) -> str:
+def worker(root: Path, baseline: Path, job_id: str) -> str:
     from mac_control import self_update
 
     # Parent records our PID immediately after spawning. Bound the handoff.
@@ -207,7 +173,7 @@ def worker(root: Path, baseline: Path, job_id: str,
             raise RuntimeError("Self-update journal changed during execution")
         self_update._record(root, {**item, "state": "running", "stage": stage})
 
-    outcome = run_transaction(root, baseline, with_chatbridge, report)
+    outcome = run_transaction(root, baseline, report)
     item = self_update._read(root)
     self_update._record(root, {**item, "state": outcome, "stage": "finished",
                                "finished_at": int(time.time()),
@@ -224,9 +190,6 @@ def main(argv=None) -> int:
     parser.add_argument("--baseline", required=True, type=Path)
     parser.add_argument("--job-id", required=True)
     parser.add_argument("--lock-fd", required=True, type=int)
-    browser = parser.add_mutually_exclusive_group(required=True)
-    browser.add_argument("--with-chatbridge", action="store_true")
-    browser.add_argument("--without-chatbridge", action="store_true")
     opts = parser.parse_args(argv)
     if len(opts.job_id) != 24 or any(c not in "0123456789abcdef" for c in opts.job_id):
         raise RuntimeError("Invalid self-update job id")
@@ -243,7 +206,7 @@ def main(argv=None) -> int:
             or lock.st_dev != lock_path.stat().st_dev):
         raise RuntimeError("Self-update lock descriptor mismatch")
     try:
-        result = worker(root, baseline, opts.job_id, opts.with_chatbridge)
+        result = worker(root, baseline, opts.job_id)
         return 0 if result == "succeeded" else 1
     finally:
         os.close(opts.lock_fd)

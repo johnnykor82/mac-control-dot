@@ -12,8 +12,8 @@ class PublicationBrandingTests(unittest.TestCase):
         self.assertIn("[Русский](README.ru.md)", english.splitlines()[0])
         self.assertIn("[English](README.md)", russian.splitlines()[0])
         for text in (english, russian):
-            self.assertIn("# Mac Control MCP Server", text)
-            self.assertIn("ChatBridge", text)
+            self.assertIn("# Mac Control Dot", text)
+            self.assertIn("97", text)
 
     def test_mit_license_is_packaged(self):
         license_text = (ROOT / "LICENSE").read_text()

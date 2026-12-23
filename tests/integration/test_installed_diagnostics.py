@@ -35,8 +35,8 @@ class InstalledDiagnosticsTests(unittest.TestCase):
                      "PYTHONNOUSERSITE":"1"}
         process=subprocess.run([sys.executable,"-P","-B","-c",
             'from mac_control.maintenance_ops import _service_helper; '
-            's=_service_helper(); assert s.LABEL=="org.maccontrol.mcpserver.remote"; '
-            'assert s.PORT==3201'],cwd=self.home,env=environment,
+            's=_service_helper(); assert s.LABEL=="org.maccontrol.dot.remote"; '
+            'assert s.PORT==3211'],cwd=self.home,env=environment,
             capture_output=True,text=True,timeout=15)
         self.assertEqual(process.returncode,0,process.stderr)
 
@@ -54,14 +54,14 @@ class InstalledDiagnosticsTests(unittest.TestCase):
         maintenance.register(registry)
         with patch.object(maintenance,"_owned_service",return_value=(
             self.home/"helper",{"status":"running","pid":"15093",
-                                "label":"org.maccontrol.mcpserver.remote"})):
+                                "label":"org.maccontrol.dot.remote"})):
             result=registry.tools["mcp_diagnostics"]()
         self.assertEqual(result["launchd"]["pid"],"15093")
         self.assertIn("log_bytes",result)
         self.assertIn("active_pid",result)
 
     def test_launchd_default_and_watcher_and_old_label(self):
-        service=Mock(LABEL="org.maccontrol.mcpserver.remote",PORT=3201)
+        service=Mock(LABEL="org.maccontrol.dot.remote",PORT=3211)
         with patch.object(system_ops,"_managed_service",return_value=service), \
              patch.object(system_ops,"execute",return_value={
                "exit_code":0,"stdout":"state = running\npid = 15093\n",
@@ -71,8 +71,8 @@ class InstalledDiagnosticsTests(unittest.TestCase):
             self.assertEqual(result["pid"],15093)
             self.assertEqual(result["state"],"running")
             self.assertIn(service.LABEL,run.call_args.args[0][-1])
-            watcher=self.tools["launchd_status"]("org.maccontrol.mcpserver.watcher")
-            self.assertEqual(watcher["label"],"org.maccontrol.mcpserver.watcher")
+            watcher=self.tools["launchd_status"]("org.maccontrol.dot.watcher")
+            self.assertEqual(watcher["label"],"org.maccontrol.dot.watcher")
             for label in ("net.chatbridge.gateway", "net.chatbridge.gateway.maccontrol",
                           "net.johnnykor.chatgpt-mcp"):
                 status = self.tools["launchd_status"](label)
@@ -80,7 +80,7 @@ class InstalledDiagnosticsTests(unittest.TestCase):
                 self.assertIn(f"gui/{os.getuid()}/{label}", run.call_args.args[0])
 
     def test_launchd_restart_no_local_label_allowlist_and_no_shell(self):
-        service = Mock(LABEL="org.maccontrol.mcpserver.remote", PORT=3201)
+        service = Mock(LABEL="org.maccontrol.dot.remote", PORT=3211)
         with patch.object(system_ops, "_managed_service", return_value=service), \
              patch.object(system_ops, "execute", return_value={
                  "exit_code": 0, "stdout": "", "stderr": ""}) as run:
@@ -95,7 +95,7 @@ class InstalledDiagnosticsTests(unittest.TestCase):
             self.assertEqual(run.call_count, 2)
 
     def test_launchd_invalid_labels_rejected_without_running_any_command(self):
-        service = Mock(LABEL="org.maccontrol.mcpserver.remote", PORT=3201)
+        service = Mock(LABEL="org.maccontrol.dot.remote", PORT=3211)
         invalid = ("../other", "../../etc/passwd", "net.bad;touch", "a/b", " ",
                    "bad label", "a" * 121, "-a\n")
         with patch.object(system_ops, "_managed_service", return_value=service), \
@@ -117,15 +117,15 @@ class InstalledDiagnosticsTests(unittest.TestCase):
             def read(self,n): return b'{"issuer":"https://test.ts.net"}'
         opener=Mock()
         opener.open.return_value=Response()
-        service=Mock(PORT=3201,LABEL="org.maccontrol.mcpserver.remote")
+        service=Mock(PORT=3211,LABEL="org.maccontrol.dot.remote")
         with patch.object(system_ops,"_managed_service",return_value=service), \
              patch.object(system_ops.urllib.request,"build_opener",return_value=opener):
             result=self.tools["local_http_probe"](
                 path="/.well-known/oauth-authorization-server")
             self.assertEqual(result["status"],200)
             self.assertEqual(opener.open.call_args.args[0].full_url,
-                "http://127.0.0.1:3201/.well-known/oauth-authorization-server")
-            self.assertEqual(self.tools["local_http_probe"](port=3201)["status"],200)
+                "http://127.0.0.1:3211/.well-known/oauth-authorization-server")
+            self.assertEqual(self.tools["local_http_probe"](port=3211)["status"],200)
             self.assertEqual(self.tools["local_http_probe"](port=65001)["status"], 200)
             self.assertEqual(opener.open.call_args.args[0].full_url,
                              "http://127.0.0.1:65001/")
@@ -299,9 +299,9 @@ class InstalledDiagnosticsTests(unittest.TestCase):
              patch.object(manager,"unpack_release") as unpack, \
              patch.object(manager.subprocess,"call",return_value=0) as call:
             with tempfile.TemporaryDirectory() as temp:
-                root=Path(temp)/"MacControlMCP"
+                root=Path(temp)/"MacControlDot"
                 root.mkdir()
-                (root/".mac-control-installer-owned").write_text("owned")
+                (root/".mac-control-dot-installer-owned").write_text("owned")
                 unpack.return_value=Path(temp)/"unpacked"
                 self.assertEqual(manager.update(root,install_tmux=True),0)
             self.assertIn("--install-tmux",call.call_args.args[0])

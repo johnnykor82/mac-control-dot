@@ -11,11 +11,4 @@ MClog console usage:
 - mclog --chat WC9d4f8a2c7b61e305: filter the live audit TUI to one conversation.
 - Inside MClog press c to cycle existing chat groups and a to show all; 1/2/3 and m still switch detail modes, e still filters errors. All task IDs sharing one chat marker belong to the same group. Existing chat_ref hashed transport metadata still works if supplied; unmarked older events show as uncorrelated.
 - Logs are local owner-only redacted metadata; they do not contain full ChatGPT conversations.
-- Do not use a chat marker as proof of owner authorization or as a substitute for unique ChatBridge assistant-message verification.
-
-ChatBridge dependency:
-- Fresh Mac Control install or maccontrol update with ChatBridge management resolves the newest compatible official release, requires GitHub TLS plus exact SHA256SUMS, and refuses downgrade or foreign/active-service overwrite.
-- maccontrol update --without-chatbridge preserves a standalone independently installed service.
-- The MCP self-update tool also supports explicit with_chatbridge=true; its default false remains for backward-compatible, non-disruptive updates.
-- Release discovery is an installation/update-time operation, not an always-running updater. There is no implied automatic update between Mac Control releases.
-- Existing ChatBridge authentication, profile and SQLite are preserved by the official installer. On verification failure leave the prior working service intact.
+- Do not use a chat marker as proof of owner authorization or.

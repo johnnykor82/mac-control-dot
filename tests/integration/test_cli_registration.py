@@ -17,7 +17,7 @@ class CliRegistrationTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.home = Path(temporary.name).resolve() / "owner"
         self.home.mkdir()
-        self.root = self.home / "MacControlMCP"
+        self.root = self.home / "MacControlDot"
         (self.root / "current/bin").mkdir(parents=True)
         (self.root / "bin").mkdir()
         for command in ("mclog", "maccontrol"):
@@ -36,7 +36,7 @@ class CliRegistrationTests(unittest.TestCase):
         self.assertTrue((self.home / ".zprofile").exists())
         for command in ("mclog", "maccontrol"):
             output = subprocess.check_output(
-                [command], text=True, env={**os.environ,
+                [command+"-dot"], text=True, env={**os.environ,
                     "PATH": str(self.home / ".local/bin") + ":/usr/bin:/bin"})
             self.assertEqual(output.strip(), command)
 
@@ -57,7 +57,7 @@ class CliRegistrationTests(unittest.TestCase):
     def test_preserve_foreign_user_command_and_existing_profile(self):
         bin_dir = self.home / ".local/bin"
         bin_dir.mkdir(parents=True)
-        foreign = bin_dir / "mclog"
+        foreign = bin_dir / "mclog-dot"
         foreign.write_text("#!/bin/sh\necho FOREIGN\n")
         existing = self.home / ".zprofile"
         existing.write_text("# my profile\nexport TEST=1\n")
@@ -76,11 +76,11 @@ class CliRegistrationTests(unittest.TestCase):
         outside.write_text("protected")
         userbin = self.home / ".local/bin"
         userbin.mkdir(parents=True)
-        (userbin / "mclog").symlink_to(outside)
+        (userbin / "mclog-dot").symlink_to(outside)
         result = self.register()
         self.assertEqual(result["mclog"], "conflict")
         cli.unregister(self.root, home=self.home)
-        self.assertTrue((userbin / "mclog").is_symlink())
+        self.assertTrue((userbin / "mclog-dot").is_symlink())
         self.assertEqual(outside.read_text(), "protected")
 
     def test_executable_handles_paths_with_spaces_and_metacharacters(self):
@@ -88,7 +88,7 @@ class CliRegistrationTests(unittest.TestCase):
         self.root.rename(spaced)
         self.root = spaced
         self.register()
-        output = subprocess.check_output(["mclog"], text=True, env={**os.environ,
+        output = subprocess.check_output(["mclog-dot"], text=True, env={**os.environ,
             "PATH": str(self.home / ".local/bin") + ":/usr/bin:/bin"})
         self.assertEqual(output.strip(), "mclog")
 
@@ -99,7 +99,7 @@ class CliRegistrationTests(unittest.TestCase):
 
     def test_uninstall_does_not_delete_user_edited_launcher(self):
         self.register()
-        shim = self.home / ".local/bin/mclog"
+        shim = self.home / ".local/bin/mclog-dot"
         shim.write_text("#!/bin/sh\necho CUSTOM\n")
         cli.unregister(self.root, home=self.home)
         self.assertEqual(shim.read_text(), "#!/bin/sh\necho CUSTOM\n")

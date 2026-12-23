@@ -37,14 +37,14 @@ class InstalledSharedFunnelImportTests(unittest.TestCase):
             with patch.object(setup_network, "run", side_effect=fake_run):
                 proposed = setup_network.publication_state("tailscale", hostname)
             assert proposed["status"] == "shared_available", proposed
-            assert proposed["prefix"] == "/maccontrol", proposed
-            for path in route_paths("/maccontrol"):
+            assert proposed["prefix"] == "/maccontrol-dot", proposed
+            for path in route_paths("/maccontrol-dot"):
                 handlers[path] = {"Proxy": backend_for(path)}
-            auth = {"public_url": "https://" + hostname + "/maccontrol",
+            auth = {"public_url": "https://" + hostname + "/maccontrol-dot",
                     "allowed_github_ids": ["42"]}
             with patch.object(setup_network, "run", side_effect=fake_run):
                 result = setup_network._enable_shared_funnel(
-                    "tailscale", hostname, "/maccontrol", None, auth)
+                    "tailscale", hostname, "/maccontrol-dot", None, auth)
             assert result["status"] == "existing_shared_funnel_reused", result
             print("DIRECT_INSTALL_STYLE_OK")
         """)

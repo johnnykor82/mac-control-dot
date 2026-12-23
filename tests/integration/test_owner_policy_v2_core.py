@@ -25,7 +25,7 @@ class OwnerPolicyCoreTests(unittest.TestCase):
         response.__enter__=Mock(return_value=response)
         response.__exit__=Mock(return_value=False)
         opener=Mock(); opener.open.return_value=response
-        service=Mock(PORT=3201)
+        service=Mock(PORT=3211)
         with patch.object(system_ops, "_managed_service", return_value=service), patch.object(
                 system_ops.urllib.request, "build_opener",return_value=opener):
             self.assertEqual(self.system["local_http_probe"](8769,"/health")["status"],200)

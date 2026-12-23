@@ -9,15 +9,15 @@ from copy import deepcopy
 import hashlib
 import json
 
-TARGET = "http://127.0.0.1:3201"
+TARGET = "http://127.0.0.1:3211"
 PORT = "443"
 
 
 def backend_for(path: str) -> str:
     """Tailscale strips --set-path before proxying; restore the exact path.
 
-    With --set-path=/maccontrol and target http://127.../maccontrol,
-    /maccontrol/mcp arrives at the backend unchanged as /maccontrol/mcp.
+    With --set-path=/maccontrol-dot and target http://127.../maccontrol-dot,
+    /maccontrol-dot/mcp arrives at the backend unchanged as /maccontrol-dot/mcp.
     """
     if not path.startswith("/") or "//" in path:
         raise ValueError("Invalid backend route path")
@@ -26,10 +26,10 @@ def backend_for(path: str) -> str:
 
 
 def route_paths(prefix: str) -> tuple[str, ...]:
-    if prefix != "/maccontrol" and not (
-        prefix.startswith("/maccontrol-") and
-        prefix[len("/maccontrol-"):].isdigit() and
-        2 <= int(prefix[len("/maccontrol-"):]) <= 99
+    if prefix != "/maccontrol-dot" and not (
+        prefix.startswith("/maccontrol-dot-") and
+        prefix[len("/maccontrol-dot-"):].isdigit() and
+        2 <= int(prefix[len("/maccontrol-dot-"):]) <= 99
     ):
         raise ValueError("Unsupported Mac Control path prefix")
     return (prefix,
@@ -78,7 +78,7 @@ def analyze(config: dict, hostname: str, prefix: str) -> dict:
             for expected_path in expected:
                 if expected_path == prefix:
                     # The existing root / is shared, and unrelated siblings
-                    # (e.g. /aidom) do not conflict with /maccontrol.
+                    # (e.g. /aidom) do not conflict with /maccontrol-dot.
                     if path != "/" and (path.startswith(prefix + "/")
                                         or prefix.startswith(path.rstrip("/") + "/")):
                         return {"status": "conflict", "reason": "overlapping_path",
@@ -107,7 +107,7 @@ def analyze(config: dict, hostname: str, prefix: str) -> dict:
 
 
 def choose(config: dict, hostname: str) -> dict:
-    for prefix in ["/maccontrol", *[f"/maccontrol-{n}" for n in range(2, 10)]]:
+    for prefix in ["/maccontrol-dot", *[f"/maccontrol-dot-{n}" for n in range(2, 10)]]:
         result = analyze(config, hostname, prefix)
         if result["status"] != "conflict":
             return result

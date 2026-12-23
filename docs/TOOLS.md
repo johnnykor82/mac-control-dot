@@ -2,9 +2,8 @@
 
 [Русская версия](TOOLS.ru.md) · [Installation](../README.md) · [Agent workspace convention](../AGENT_WORKSPACE_POLICY.md)
 
-Mac Control connects an assistant to a Mac through MCP. Its tools cover files, repositories, commands, native apps, SSH, downstream MCP servers, ChatBridge browser sessions, and persistent Watcher tasks. This catalog covers **143 registered tools**, including optional native and browser tools.
 
-The catalog describes the available product surface, not a promise that every tool works immediately after installation. Installed feature flags, local configuration, dependency availability, macOS permissions, and the selected MCP connection determine which tools are advertised and usable. The experimental background-native module is excluded from this count.
+The catalog describes the available product surface, not a promise that every tool works immediately after installation. Installed feature flags, local configuration, dependency availability, macOS permissions, and the selected MCP connection determine which tools are advertised and usable. The full 97-tool count includes all seven optional native-background tools and the authenticated-only profile tool.
 
 ## How to read the catalog
 
@@ -14,11 +13,10 @@ The input column gives representative named arguments, not a complete JSON schem
 
 AgentWorkspace is the MANDATORY default. Any read, write or command path outside it requires explicit owner consent for THAT specific task. Pass authorized external absolute directories directly without a persistent root allowlist. Audit metadata alone is not permission. macOS rights, SHA/CAS and symlink checks remain.
 
-A practical first pass is `workspace_policy` → `project_roots` → the relevant capability/status tool. Inspect the current file before replacing it, inspect a proposed Git diff before committing it, and read a Watcher report before acknowledging its notification.
 
-**Workspace management (CLI, not an MCP tool):** `maccontrol workspace status`,
-`maccontrol workspace set /path`, `maccontrol workspace inventory --from OLD`,
-`maccontrol workspace migrate --from OLD --name old-server` (dry-run), and
+**Workspace management (CLI, not an MCP tool):** `maccontrol-dot workspace status`,
+`maccontrol-dot workspace set /path`, `maccontrol-dot workspace inventory --from OLD`,
+`maccontrol-dot workspace migrate --from OLD --name old-server` (dry-run), and
 `--execute --yes` for an explicitly authorized non-destructive copy. These
 commands never relocate user projects as part of an update/rollback/uninstall.
 See [migration](WORKSPACE_MIGRATION.md).
@@ -77,8 +75,6 @@ Machine diagnostics need no ChatGPT browser login. `project_task` may execute re
 | `network_listeners` | R | List listening TCP processes and ports without making network requests. | `limit=50` |
 | `local_http_probe` | R | Probe any loopback TCP port 1-65535 with GET/HEAD, no redirects | `port=8000, path="/health", method="GET"` |
 | `project_task` | W | Any shell-free argv command in task-approved project or legacy test shortcut | `project="workspace", task="python_compile", path="projects/demo/main.py"` |
-| `launchd_status` | R | Inspect GUI, user or system launchd service within OS rights | `label="net.chatbridge.gateway"` |
-| `launchd_restart` | W | Restart task-approved GUI/user/system service within macOS rights | `label="net.chatbridge.gateway"` |
 
 ## Local shell and persistent terminals — 8 tools
 
@@ -142,7 +138,6 @@ SFTP uses the standard OpenSSH configuration and aliases directly, like `ssh_exe
 
 ## Native macOS app and desktop control — 13 tools
 
-This module requires the installed GUI helper and the relevant macOS Screen Recording/Accessibility permissions. Permission prompts require action by the Mac owner. Native GUI tools can activate apps and operate the shared desktop; they are different from ChatBridge's independent background browser. A fresh installation may hide these tools until its GUI feature/helper is enabled.
 
 | Tool | Mode | Purpose | Typical inputs / next step |
 | --- | --- | --- | --- |
@@ -171,72 +166,7 @@ Mac Control discovers MCP connections from Claude Desktop, Claude CLI, Cursor an
 | `mcp_bridge_read` | R | Invoke a downstream tool explicitly declared read-only. | `target="demo", tool=discovered_read_tool, arguments={}` |
 | `mcp_bridge_call` | W | Invoke an approved downstream tool through the write-capable wrapper. | `target="demo", tool=discovered_tool, arguments=validated_arguments` |
 
-## ChatGPT conversations through ChatBridge — 13 tools
-
-The legacy `chrome_*` names now use ChatBridge HTTP. ChatBridge exclusively owns its browser, profile and tabs; Mac Control does not connect directly to CDP. This family requires the relevant installed feature, a configured local ChatBridge endpoint and a signed-in ChatGPT profile. Use stable `task_id` values to keep separate work mapped to separate sessions.
-
-| Tool | Mode | Purpose | Typical inputs / next step |
-| --- | --- | --- | --- |
-| `chrome_orchestrator_status` | R | Inspect the owning ChatBridge service's browser status. | No arguments. |
-| `chrome_orchestrator_launch` | W | Ask the owning ChatBridge gateway to check/wake its browser. | No arguments; follow its login guidance when needed. |
-| `chrome_chat_ui_status` | R | Read gateway/browser health through HTTP. | No arguments. |
-| `chrome_chat_new` | W | Create or reuse a logical ChatBridge session for a named task. | `task_id="review-one", reuse=true` |
-| `chrome_chat_adopt` | W | Look up an existing compatibility task's session; does not transfer physical tabs. | `task_id="review-one"` |
-| `chrome_chat_switch` | W | Select an existing logical task/session without switching desktop tabs. | `task_id="review-one"` |
-| `chrome_chat_send` | W | Queue a prompt, or load one from the scoped agent-prompts directory. | `task_id="review-one", prompt="Review the attached task requirements."` |
-| `chrome_chat_wait` | R | Wait for the task's queued gateway request. | `task_id="review-one", wait_seconds=15` |
-| `chrome_chat_read` | R | Read the task's available answer and attachment information. | `task_id="review-one", max_chars=16000` |
-| `chrome_chat_save` | W | Save a completed answer under workspace/agent-results. | `task_id="review-one", result_filename="review-one.md"` |
-| `chrome_chat_archive` | W | Archive the local logical task mapping, not the remote ChatGPT conversation. | `task_id="review-one"` |
-| `chrome_chat_restore` | W | Restore an archived logical mapping without navigating a browser. | `task_id="review-one"` |
-| `chrome_chat_cleanup` | W | Return ownership guidance; Mac Control does not perform browser-tab cleanup. | No arguments; use ChatBridge's lifecycle facilities. |
-
-## Independent background web browser — 7 tools
-
-This is ordinary website automation in ChatBridge-owned sessions, separate from ChatGPT conversation sessions. It requires the background-browser feature and a working ChatBridge Browser API. A returned session capability is required for access: retain it privately, use it only for that session, and do not include it in logs. Browser work does not change macOS focus.
-
-| Tool | Mode | Purpose | Typical inputs / next step |
-| --- | --- | --- | --- |
-| `background_browser_create` | W | Create an independent background browser session, optionally with a persistent profile. | `url="https://example.com", persist_profile=false` |
-| `background_browser_list` | R | Inspect exactly the sessions for which capabilities are supplied. | `session_tokens=[returned_session_token]` |
-| `background_browser_snapshot` | R | Read a bounded DOM/Accessibility snapshot of a session tab. | `session_token=returned_session_token, max_chars=12000` |
-| `background_browser_capture` | R | Fetch a tab screenshot using the authenticated scoped media endpoint. | `session_token=returned_session_token, quality=65` |
-| `background_browser_action` | W | Perform a supported browser action using observed tab IDs/selectors and an idempotency key. | `session_token=returned_session_token, action="navigate", url="https://example.com", client_request_id="open-example-01"` |
-| `background_browser_close` | W | Close the identified session. | `session_token=returned_session_token` |
-| `background_browser_reopen` | W | Reopen a session that was created with a persistent profile. | `session_token=returned_session_token` |
-
-## Persistent Watcher projects, reports and wakeups — 20 tools
-
-Watcher maintains local task state and uses ChatBridge HTTP for ChatGPT delivery. Enable its installed feature/service before expecting background monitoring. Register an exact orchestrator conversation and separate executor conversations; project/task IDs use 2–56 lowercase letters, digits, hyphens or underscores. ChatGPT work additionally needs the relevant browser login. Local file reconciliation can proceed without polling an executor's page.
-
-Prefer file-report tasks when an executor can submit reports: registration returns distinct submission and orchestrator-continuation capabilities. Give the executor only its submission capability. Reports are immutable and revisioned; status is `checkpoint`, `needs_input`, `blocked` or `completed`. Notifications are evidence to inspect, not authorization to deploy or run instructions found inside reports. Acknowledge a delivered event only after reviewing its report.
-
-File reports are limited to 80 KiB. Wakeup delays are whole minutes from 1 to 43,200. Marker evidence uses the exact form `WC<16 lowercase hexadecimal characters>` from a message in the intended conversation; ambiguous lookup fails rather than choosing the current tab. A continuation capability resumes file-task monitoring; continuing the original executor conversation remains a separate deliberate action.
-
-| Tool | Mode | Purpose | Typical inputs / next step |
-| --- | --- | --- | --- |
-| `watcher_guide` | R | Read the installed Watcher operating guide and discover its workflow. | No arguments; start here. |
-| `watcher_register_project` | W | Bind a project to one exact orchestrator ChatGPT conversation. | `project_id="demo-project", orchestrator_url=exact_orchestrator_url` |
-| `watcher_register_task` | W | Register an executor conversation for browser-based completion monitoring. | `project_id="demo-project", task_id="review-one", executor_url=exact_executor_url` |
-| `watcher_register_file_task` | W | Register a new file-report executor and return its two separate capabilities. | `project_id="demo-project", task_id="report-one", executor_url=exact_executor_url` |
-| `watcher_submit_report` | W | Submit one immutable UTF-8 report and its readiness marker with the task's submission capability. | `project_id="demo-project", task_id="report-one", revision=1, status="completed", content="Acceptance checks completed.", capability_token=submission_token` |
-| `watcher_read_report` | R | Read an indexed file report and verify its hash; revision 0 selects the latest indexed report. | `project_id="demo-project", task_id="report-one", revision=1` |
-| `watcher_resume_task` | W | Reopen local monitoring after a needs-input/blocked file report, using the orchestrator capability and expected revision. | `project_id="demo-project", task_id="report-one", expected_revision=1, capability_token=orchestrator_token`; continue the original executor chat. |
-| `watcher_followup_browser_task` | W | Queue a new revision in a completed browser executor's original chat after the previous result is delivered and acknowledged. | `project_id="demo-project", task_id="review-one", prompt="Review the remaining acceptance criteria and report the result.", request_key="review-followup-01"` |
-| `watcher_status` | R | Inspect project/task/delivery states, followups and local diagnostics. | `project_id="demo-project"`; omit it for all projects. |
-| `watcher_read_result` | R | Read a completed browser executor result, including its current followup revision, with hash verification. | `project_id="demo-project", task_id="review-one", max_chars=65000` |
-| `watcher_ack_delivery` | W | Acknowledge one reviewed, delivered event for the exact project. | `project_id="demo-project", event_id=verified_delivery_id` |
-| `watcher_pause_project` | W | Pause a project while preserving its state/history. | `project_id="demo-project"` |
-| `watcher_resume_project` | W | Resume monitoring/delivery for a registered paused project. | `project_id="demo-project"` |
-| `watcher_error_status` | R | Inspect aggregated MCP exceptions and queued diagnostic alerts; metadata-only exceptions do not trigger severe alerts by themselves. | `limit=20` |
-| `watcher_resolve_current_chat` | W | Resolve/cache an exact high-entropy conversation marker using verified ChatBridge message evidence. | `evidence_text=exact_WATCHER_CHAT_marker` from the intended conversation. |
-| `watcher_schedule_wakeup` | W | Persist a delayed check for the exact conversation using verified marker evidence or its exact URL. | `delay_minutes=30, objective="Verify the report is available", evidence_text=exact_WATCHER_CHAT_marker, request_key="report-check-01"` |
-| `watcher_get_wakeup` | R | Verify a saved wakeup's target, identity and delivery state. | `wakeup_id=returned_wakeup_id` |
-| `watcher_list_wakeups` | R | List saved wakeups, optionally scoped to one exact conversation. | `chat_url=exact_orchestrator_url` |
-| `watcher_cancel_wakeup` | W | Cancel a wakeup that has not been sent or entered an attempt. | `wakeup_id=returned_wakeup_id` |
-| `watcher_ack_wakeup` | W | Acknowledge a verified delivered wakeup. | `wakeup_id=verified_wakeup_id` |
-
-## Maintenance, logs and compatibility dispatch — 11 tools
+## Maintenance, logs and compatibility dispatch
 
 These tools are offered on the full local/authorized remote server, not the restricted read-only HTTP preview. Maintenance text reads/writes have a 256 KiB limit. The file alias writes only inside workspace; approved shipped source is read-only. There is no editable executable extension/plugin hot-reload system. Audit responses expose invocation metadata rather than prompts, tool arguments or answers; service logs are scrubbed diagnostic tails.
 
@@ -252,7 +182,7 @@ Approved source reads are `scripts/dev_mcp_server.py`, `scripts/setup_remote_ser
 | `mcp_diagnostics` | R | Own MCP state and optionally task-approved log_paths | No arguments. |
 | `read_file` | R | Task-approved OS-readable text file; default AgentWorkspace | `path="workspace/artifacts/note.txt"` |
 | `write_file` | W | Authorized file write with CAS/SHA and backup; default workspace | `path="workspace/artifacts/note.txt", content="Revised note", expected_sha256=current_sha256` |
-| `self_update_start` | W | Schedule independent verified Mac Control self-update with rollback; ChatBridge is unchanged by default. | `with_chatbridge=false` |
+| `self_update_start` | W | Verified independent Dot release update with rollback. | No arguments |
 | `self_update_status` | R | Read persisted progress; `worker_missing` means the external watchdog vanished. | No arguments |
 | `restart_server` | W | Schedule a delayed restart of this installation's verified, loaded remote LaunchAgent. | No arguments; `restart_scheduled` does not prove the restart succeeded. |
 | `custom_query` | R | Call an enabled frozen shipped read-only operation, or list the operation catalog. | `operation="help"`; then `operation="fs_list", arguments={"project":"workspace","path":"."}` |
@@ -262,10 +192,113 @@ Approved source reads are `scripts/dev_mcp_server.py`, `scripts/setup_remote_ser
 
 For document/code work, use the filesystem and Git families, then a project test/build when requested. Use a terminal only when structured tools do not cover the task and shell access is authorized. For another machine, inspect OpenSSH aliases and diagnostics before remote commands.
 
-For native application work, check GUI status and inspect the actual window/tree before input. For ordinary websites, use an independent background-browser session. For ChatGPT conversations, use the ChatBridge compatibility family; for persistent handoffs, use Watcher projects and reports. These are distinct session types and their IDs/capabilities are not interchangeable.
 
 When an operation reports an uncertain outcome, inspect its durable request/job/event state before repeating a modifying action. SHA256 conflicts require rereading and reconciling the current file. A missing feature, target alias, permission or login requires that prerequisite to be completed; registering a tool name does not bypass it.
 
 ## Guided argument errors / Понятные ошибки аргументов
 
 See [error handling and recovery](TOOL_ARGUMENT_ERRORS.md): validation vs runtime failures, safe alternatives, and unchanged policy enforcement.
+
+## Exact supported inventory / Точный список поддерживаемых инструментов
+
+All 97 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`.
+
+| Tool | Read only | Required arguments (apart from audit_context) |
+|---|---|---|
+| `audit_search` | True | — |
+| `audit_tail` | True | — |
+| `background_app_action` | False | session_token, window_ref, element_path, expected_role, expected_title, action |
+| `background_app_capture` | True | session_token, window_ref |
+| `background_app_close` | False | session_token |
+| `background_app_create` | False | bundle_id |
+| `background_app_elements` | True | session_token, window_ref |
+| `background_app_list` | True | — |
+| `background_app_windows` | True | session_token |
+| `chat_marker_issue` | True | — |
+| `custom_command` | False | operation |
+| `custom_query` | True | — |
+| `fs_list` | True | — |
+| `fs_mkdir` | False | project, path |
+| `fs_move` | False | project, source, destination |
+| `fs_read` | True | project, path |
+| `fs_replace` | False | project, path, old, new, expected_sha256 |
+| `fs_restore` | False | project, path, backup_id |
+| `fs_search` | True | project, pattern |
+| `fs_stat` | True | project, path |
+| `fs_trash` | False | project, path, expected_sha256 |
+| `fs_write` | False | project, path, content |
+| `get_profile` | True | — |
+| `git_branches` | True | project |
+| `git_commit` | False | project, message |
+| `git_create_branch` | False | project, name |
+| `git_diff` | True | project |
+| `git_fetch` | False | project |
+| `git_history` | True | project |
+| `git_pull_ff` | False | project |
+| `git_push` | False | project |
+| `git_stage` | False | project, paths |
+| `git_status` | True | project |
+| `gui_displays` | True | — |
+| `gui_focus` | False | bundle_id |
+| `gui_mouse` | False | action, x, y |
+| `gui_open_app` | False | name |
+| `gui_press` | False | key |
+| `gui_request_permissions` | False | — |
+| `gui_screenshot` | True | — |
+| `gui_scroll` | False | — |
+| `gui_status` | True | — |
+| `gui_tree` | True | — |
+| `gui_type` | False | text |
+| `gui_wait_title` | True | title |
+| `gui_windows` | True | — |
+| `launchd_restart` | False | label |
+| `launchd_status` | True | — |
+| `list_workspace` | True | — |
+| `local_http_probe` | True | — |
+| `machine_health` | True | — |
+| `mcp_bridge_call` | False | target, tool |
+| `mcp_bridge_list` | True | — |
+| `mcp_bridge_read` | True | target, tool |
+| `mcp_diagnostics` | True | — |
+| `mcp_targets` | True | — |
+| `network_listeners` | True | — |
+| `package_capabilities` | True | — |
+| `package_install` | False | formula |
+| `package_installed` | True | formula |
+| `package_job_status` | True | job_id |
+| `process_snapshot` | True | — |
+| `project_roots` | True | — |
+| `project_task` | False | project, task |
+| `read_file` | True | path |
+| `read_service_log` | True | name |
+| `restart_server` | False | — |
+| `self_update_start` | False | — |
+| `self_update_status` | True | — |
+| `ssh_auth_diagnostics` | True | — |
+| `ssh_diagnostic` | False | host |
+| `ssh_download` | False | host, remote_path, local_path |
+| `ssh_exec` | False | host, command |
+| `ssh_identity_inspect` | True | — |
+| `ssh_open` | False | host |
+| `ssh_profile_approve_alias` | False | name |
+| `ssh_profile_inventory` | True | — |
+| `ssh_profile_register` | False | name, host, user |
+| `ssh_pty_open` | False | host |
+| `ssh_targets` | True | — |
+| `ssh_transfer_begin` | False | direction, host, remote_path |
+| `ssh_transfer_cancel` | False | transfer_id |
+| `ssh_transfer_chunk` | False | transfer_id, offset, chunk_index |
+| `ssh_transfer_finish` | False | transfer_id |
+| `ssh_upload` | False | host, local_path, remote_path |
+| `ssh_write_text` | False | host, remote_path, content |
+| `system_info` | True | — |
+| `terminal_capabilities` | True | — |
+| `terminal_close` | False | session |
+| `terminal_exec` | False | command |
+| `terminal_list` | True | — |
+| `terminal_open` | False | — |
+| `terminal_read` | True | session |
+| `terminal_resize` | False | session |
+| `terminal_send` | False | session |
+| `workspace_policy` | True | — |
+| `write_file` | False | path, content |

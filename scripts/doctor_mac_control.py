@@ -10,7 +10,7 @@ from typing import Callable
 
 REQUIRED_COMPONENTS = (
     "installation", "workspace", "terminal", "pty", "ssh_sftp",
-    "mcp_bridge", "gui", "chatbridge", "watcher", "cli", "oauth",
+    "mcp_bridge", "gui", "cli", "oauth",
 )
 
 
@@ -24,11 +24,11 @@ def combine(components: dict) -> dict:
     for name in REQUIRED_COMPONENTS:
         item = components.get(name)
         if not isinstance(item, dict) or item.get("status") not in ("ready", "incomplete", "error"):
-            item = _incomplete("not_checked", "Run maccontrol doctor after setup")
+            item = _incomplete("not_checked", "Run maccontrol-dot doctor after setup")
         results[name] = item
     return {"status": ("READY" if all(x["status"] == "ready" for x in results.values())
                        else "INCOMPLETE"),
-            "components": results, "next": "maccontrol setup"}
+            "components": results, "next": "maccontrol-dot setup"}
 
 
 def _probe(action: Callable, remedy: str) -> dict:
@@ -66,7 +66,7 @@ def collect(root: Path) -> dict:
     release = root / "current"
     results = {}
     results["installation"] = _probe(
-        lambda: (root / ".mac-control-installer-owned").is_file()
+        lambda: (root / ".mac-control-dot-installer-owned").is_file()
         and release.is_symlink() and release.resolve().is_dir(),
         "Install or repair the owned Mac Control release")
     results["workspace"] = _probe(
@@ -83,24 +83,6 @@ def collect(root: Path) -> dict:
     results["mcp_bridge"] = _probe(
         lambda: (release / "src/mac_control/legacy_handlers/mcp_bridge_ops.py").is_file(),
         "Repair MCP Bridge module (external MCP servers are optional)")
-    from scripts import setup_chatbridge_dependency as bridge
-    url_file = data / "chatbridge_connection.txt"
-    if url_file.is_file() and not url_file.is_symlink():
-        try:
-            auth = bridge.browser_login_status(url_file.read_text().strip())
-            results["chatbridge"] = ({"status": "ready"} if auth.get("authenticated") is True
-                                     else _incomplete("chatgpt_login_required",
-                                                     "Sign into ChatGPT in ChatBridge Chrome"))
-        except (OSError, RuntimeError, ValueError):
-            results["chatbridge"] = _incomplete("browser_probe_failed",
-                                               "Inspect ChatBridge, then resume setup")
-    else:
-        results["chatbridge"] = _incomplete("chatbridge_missing",
-                                           "Install and authorize ChatBridge")
-    from scripts import setup_watcher_service as watcher
-    results["watcher"] = _probe(
-        lambda: watcher.status(root).get("status") == "running",
-        "Start the owned Watcher after ChatBridge becomes ready")
     try:
         from scripts import guided_setup
         gui = guided_setup._gui_call(root, "status")
@@ -110,13 +92,13 @@ def collect(root: Path) -> dict:
                                            "Grant Accessibility and Screen Recording in System Settings"))
     except (OSError, RuntimeError, ValueError):
         results["gui"] = _incomplete("gui_helper_unavailable",
-                                     "Run maccontrol setup to install and authorize the GUI")
+                                     "Run maccontrol-dot setup to install and authorize the GUI")
     from scripts.setup_cli_commands import wrapper
-    cli = Path.home() / ".local/bin/mclog"
+    cli = Path.home() / ".local/bin/mclog-dot"
     results["cli"] = _probe(
         lambda: cli.is_file() and not cli.is_symlink()
         and cli.read_text() == wrapper(root, "mclog"),
-        "Resolve mclog conflict or run ~/MacControlMCP/current/bin/mclog")
+        "Resolve mclog conflict or run ~/MacControlDot/current/bin/mclog")
     # Metadata alone does not prove an authenticated OAuth browser login.
     # E9 acceptance explicitly verifies OAuth and records the result.
     results["oauth"] = ({"status": "ready"} if _oauth_acceptance(root)

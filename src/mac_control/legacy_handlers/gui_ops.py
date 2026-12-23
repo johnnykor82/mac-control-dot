@@ -19,9 +19,9 @@ from . import gui_ipc_recovery as _gui_ipc
 
 BASE = DATA_ROOT
 GUI_APP = (Path(os.environ["MAC_CONTROL_GUI_APP"]).expanduser() if os.environ.get("MAC_CONTROL_GUI_APP")
-           else (BASE.parent / "apps/MacControlMCPServer.app" if os.environ.get("MAC_CONTROL_DATA_ROOT")
-                 else Path.home() / "Applications/MacControlGUIDev.app"))
-GUI_EXECUTABLE = "MacControlMCPServer" if GUI_APP.name == "MacControlMCPServer.app" else "MacControlGUIDev"
+           else (BASE.parent / "apps/MacControlDot.app" if os.environ.get("MAC_CONTROL_DATA_ROOT")
+                 else Path.home() / "MacControlDot/apps/MacControlDot.app"))
+GUI_EXECUTABLE = "MacControlDot"
 HELPER = GUI_APP / "Contents" / "MacOS" / GUI_EXECUTABLE
 CAPTURES = BASE / "run" / "gui-captures"
 MAX_IMAGE_BYTES = 2 * 1024 * 1024

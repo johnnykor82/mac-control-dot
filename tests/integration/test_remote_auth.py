@@ -38,7 +38,7 @@ class RemoteAuthTests(unittest.TestCase):
         self.assertEqual(loaded["github_allowed_ids"], ["12345678"])
         auth = build_auth(self.path)
         tools = asyncio.run(make_server(include_mutations=True, auth=auth).list_tools())
-        self.assertGreaterEqual(len(tools), 102)
+        self.assertGreaterEqual(len(tools), 90)
         self.assertIn("terminal_exec", {tool.name for tool in tools})
 
     def test_oauth_proxy_wires_local_background_cached_verifier(self):

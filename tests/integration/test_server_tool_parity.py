@@ -13,19 +13,6 @@ ROOT = Path(__file__).resolve().parents[2]
 STABLE_TOOLS = frozenset({
     'audit_search',
     'audit_tail',
-    'chrome_chat_adopt',
-    'chrome_chat_archive',
-    'chrome_chat_cleanup',
-    'chrome_chat_new',
-    'chrome_chat_read',
-    'chrome_chat_restore',
-    'chrome_chat_save',
-    'chrome_chat_send',
-    'chrome_chat_switch',
-    'chrome_chat_ui_status',
-    'chrome_chat_wait',
-    'chrome_orchestrator_launch',
-    'chrome_orchestrator_status',
     'custom_command',
     'custom_query',
     'fs_list',
@@ -108,30 +95,6 @@ STABLE_TOOLS = frozenset({
     'terminal_read',
     'terminal_resize',
     'terminal_send',
-    'watcher_ack_delivery',
-    'watcher_approve_goal',
-    'watcher_ack_wakeup',
-    'watcher_cancel_wakeup',
-    'watcher_error_status',
-    'watcher_followup_browser_task',
-    'watcher_get_wakeup',
-    'watcher_guide',
-    'watcher_list_wakeups',
-    'watcher_pause_project',
-    'watcher_read_report',
-    'watcher_read_result',
-    'watcher_register_file_task',
-    'watcher_register_project',
-    'watcher_register_task',
-    'watcher_resolve_current_chat',
-    'watcher_reconcile_goal_review',
-    'watcher_return_for_rework',
-    'watcher_resume_project',
-    'watcher_resume_task',
-    'watcher_schedule_wakeup',
-    'watcher_spawn_subagent',
-    'watcher_status',
-    'watcher_submit_report',
     'write_file',
 })
 
@@ -140,9 +103,9 @@ class ServerToolParityTests(unittest.TestCase):
     def test_installed_tool_parity_does_not_hide_watcher_due_to_flags(self):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder) / 'home'
-            data = Path(folder) / 'home/MacControlMCP/data'
+            data = Path(folder) / 'home/MacControlDot/data'
             data.mkdir(parents=True)
-            helper = home / 'MacControlMCP/apps/MacControlMCPServer.app/Contents/MacOS/MacControlMCPServer'
+            helper = home / 'MacControlDot/apps/MacControlDot.app/Contents/MacOS/MacControlDot'
             helper.parent.mkdir(parents=True)
             helper.touch()
             flags = data / 'feature_flags.json'
@@ -171,14 +134,14 @@ full = asyncio.run(names())
 collector = Collector()
 maintenance_ops.register(collector)
 help_result = asyncio.run(collector.handlers['custom_query']('help'))
-assert any(row['name'] == 'watcher_status' for row in help_result['operations'])
+assert not any(row['name'] == 'watcher_status' for row in help_result['operations'])
 flags = DATA_ROOT / 'feature_flags.json'
 value = json.loads(flags.read_text()); value['watcher'] = False
 flags.write_text(json.dumps(value))
 disabled = asyncio.run(names())
 assert set(disabled) == set(full)
 help_again = asyncio.run(collector.handlers['custom_query']('help'))
-assert any(row['name'] == 'watcher_status' for row in help_again['operations'])
+assert not any(row['name'] == 'watcher_status' for row in help_again['operations'])
 print(json.dumps({'full': full, 'disabled': disabled}))
 """
             result = subprocess.run([sys.executable, '-c', code], env=env, cwd=ROOT,
@@ -186,12 +149,12 @@ print(json.dumps({'full': full, 'disabled': disabled}))
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
             report = json.loads(result.stdout)
             full = set(report['full'])
-            self.assertEqual(len(STABLE_TOOLS), 122)
-            self.assertEqual(len(full), 135)
+            self.assertEqual(len(STABLE_TOOLS), 85)
+            self.assertEqual(len(full), 89)
             self.assertIn("self_update_status", full)
             self.assertIn("self_update_start", full)
             self.assertFalse(STABLE_TOOLS - full, sorted(STABLE_TOOLS - full))
-            self.assertIn('watcher_followup_browser_task', full)
+            self.assertNotIn('watcher_followup_browser_task', full)
             self.assertIn('custom_query', full)
             self.assertIn('custom_command', full)
 

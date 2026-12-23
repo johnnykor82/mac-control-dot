@@ -3,7 +3,7 @@
 
 This is NOT an installer for the public remote HTTPS/OAuth service.
 Run --plan first. --install provisions Python packages and writes under
-~/MacControlMCP only (or --root).
+~/MacControlDot only (or --root).
 """
 from __future__ import annotations
 
@@ -22,8 +22,6 @@ import stat
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 
 try:
     from scripts.runtime_tools import find_uv
@@ -34,16 +32,16 @@ except ModuleNotFoundError:
 SOURCE = Path(__file__).resolve().parents[1]
 if str(SOURCE / "src") not in sys.path:
     sys.path.insert(0, str(SOURCE / "src"))
-DEFAULT_ROOT = Path.home() / "MacControlMCP"
+DEFAULT_ROOT = Path.home() / "MacControlDot"
 COPY_DIRS = ("src", "scripts", "bin", "requirements")
 COPY_FILES = ("README.md", "README.ru.md", "AGENT_INSTALL.md",
               "AGENT_WORKSPACE_POLICY.md", "SECURITY.md", "LICENSE",
               "docs/GITHUB_OAUTH_SETUP.md", "docs/REMOTE_ACCESS_GUIDE.md",
               "docs/INSTALL_CONTENTS.md", "docs/MCLOG.md", "docs/PUBLIC_RELEASE_GATES.md",
-              "docs/RELEASE_NOTES_BETA.md", "docs/CHATBRIDGE_BROWSER_MIGRATION.md",
+              "docs/RELEASE_NOTES_BETA.md", "docs/DOT-PLAN.md", "docs/NATIVE_GUI.md", "docs/DOT-MACOS-ACCEPTANCE.md", "docs/CHATGPT_LINK_ROUTING_DIAGNOSTICS.md",
               "docs/CHATGPT_SETUP.ru.md", "docs/CAPABILITIES.md", "docs/CAPABILITIES.ru.md",
-              "docs/TOOLS.md", "docs/TOOLS.ru.md", "docs/TOOL_ARGUMENT_ERRORS.md", "docs/TOOL_ARGUMENT_COMPATIBILITY_FR025.md", "docs/CHATGPT_LINK_ROUTING_DIAGNOSTICS.md", "docs/WATCHER_GUIDE.md",
-              "docs/WATCHER_GUIDE.ru.md", "docs/WORKSPACE_MIGRATION.md",
+              "docs/TOOLS.md", "docs/TOOLS.ru.md", "docs/TOOL_ARGUMENT_ERRORS.md", "docs/TOOL_ARGUMENT_COMPATIBILITY_FR025.md",
+              "docs/WORKSPACE_MIGRATION.md",
               "docs/WORKSPACE_MIGRATION.ru.md", "docs/DIAGNOSTICS_FIX.md",
               "docs/DIAGNOSTICS_FIX.ru.md", "docs/SPEC_SHARED_FUNNEL.md",
               "docs/SPEC_SHARED_FUNNEL.ru.md")
@@ -76,7 +74,20 @@ def source_id() -> str:
     return identity + "-" + digest.hexdigest()[:12]
 
 
+def _require_product_root(root: Path) -> None:
+    """Never adopt the former product, even through an alias/custom root."""
+    root = root.expanduser().absolute()
+    if any(p.is_symlink() for p in (root, *root.parents)):
+        raise RuntimeError("Refusing symlink installation root")
+    previous = Path.home() / "MacControlMCP"
+    if (root == previous or previous in root.parents or root in previous.parents
+            or any((p / ".mac-control-installer-owned").exists()
+                   for p in (root, *root.parents))):
+        raise RuntimeError("Refusing another product's installation root")
+
+
 def paths(root: Path) -> dict[str, Path]:
+    _require_product_root(root)
     root = root.expanduser().resolve()
     return {"root": root, "data": root / "data", "releases": root / "releases",
             "current": root / "current", "release": root / "releases" / source_id()}
@@ -111,41 +122,19 @@ def smoke(release: Path, data: Path) -> None:
     env = {**os.environ, "PYTHONPATH": str(release / "src") + os.pathsep + str(release),
            "MAC_CONTROL_DATA_ROOT": str(data), "PYTHONNOUSERSITE": "1"}
     statement = ("from mac_control.legacy_adapter import inspect_existing_handlers; "
-                 "x=inspect_existing_handlers(); assert len(x) == 112; "
+                 "x=inspect_existing_handlers(); assert len(x) == 73; "
                  "from scripts.dev_mcp_server import make_server; "
                  "assert make_server(include_mutations=True)")
     run([str(py), "-P", "-B", "-c", statement], cwd=release,
         env=env, capture_output=True, timeout=60)
 
 
-def require_chatbridge_browser_api() -> dict:
-    """Read-only install prerequisite, never starts Chrome or ChatBridge."""
-    gateway = os.getenv("MACCONTROL_CHATBRIDGE_URL", "http://127.0.0.1:8787").rstrip("/")
-    req = urllib.request.Request(gateway + "/v1/browser/capabilities", headers={
-        "Accept": "application/json",
-        **({"Authorization": "Bearer " + os.environ["MACCONTROL_CHATBRIDGE_API_KEY"]}
-           if os.getenv("MACCONTROL_CHATBRIDGE_API_KEY") else {}),
-    })
-    try:
-        with urllib.request.urlopen(req, timeout=3) as response:
-            info = json.load(response)
-    except (urllib.error.HTTPError, urllib.error.URLError, ValueError, TimeoutError) as exc:
-        raise RuntimeError("ChatBridge Browser API v1 unavailable; install/update ChatBridge first") from exc
-    if not isinstance(info, dict):
-        raise RuntimeError("ChatBridge capabilities are invalid")
-    features = info.get("capabilities", info)
-    modes = features.get("modes", []) if isinstance(features, dict) else []
-    if not isinstance(features, dict) or not (features.get("background") is True or "background" in modes):
-        raise RuntimeError("ChatBridge does not advertise background browser support")
-    return {"provider": "chatbridge", "background": True}
-
-
 def _verified_release(root: Path, candidate: Path) -> Path:
     releases = root / "releases"
     if not candidate.is_dir() or candidate.is_symlink() or candidate.parent != releases:
         raise RuntimeError("Refusing non-owned or missing release directory")
-    if not (candidate / "bin/mac-control-stdio-mcp.sh").is_file():
-        raise RuntimeError("Release is not a Mac Control MCP Server installation")
+    if not (candidate / "bin/mac-control-stdio-mcp.sh").is_file() or not (candidate / "src/mac_control/dot_product.py").is_file():
+        raise RuntimeError("Release is not a Mac Control Dot installation")
     return candidate
 
 
@@ -180,7 +169,7 @@ def _release_cleanup_locked(root: Path, *, dry_run: bool = True) -> dict:
     """
     root = root.resolve()
     releases = root / "releases"
-    marker = root / ".mac-control-installer-owned"
+    marker = root / ".mac-control-dot-installer-owned"
     if (not marker.is_file() or marker.is_symlink()
             or marker.stat().st_uid != os.getuid()):
         raise RuntimeError("Refusing cleanup without owned installation marker")
@@ -265,30 +254,8 @@ def _remote_service_module():
     return setup_remote_service
 
 
-def _watcher_service_module():
-    try:
-        from scripts import setup_watcher_service
-    except ModuleNotFoundError:
-        import setup_watcher_service
-    return setup_watcher_service
-
-
-def _watcher_plist_exists() -> bool:
-    path = Path.home() / "Library/LaunchAgents/org.maccontrol.mcpserver.watcher.plist"
-    return path.exists() or path.is_symlink()
-
-
-def _watcher_enabled(root: Path, target: Path) -> bool:
-    flags = root / "data/feature_flags.json"
-    if flags.is_symlink():
-        raise RuntimeError("Refusing symlink feature flags")
-    settings = json.loads(flags.read_text()) if flags.is_file() else {}
-    return (isinstance(settings, dict) and settings.get("watcher") is True
-            and (target / "src/mac_control/watcher_runtime/__main__.py").is_file())
-
-
 def _remote_plist_exists() -> bool:
-    path = Path.home() / "Library/LaunchAgents/org.maccontrol.mcpserver.remote.plist"
+    path = Path.home() / "Library/LaunchAgents/org.maccontrol.dot.remote.plist"
     return path.exists() or path.is_symlink()
 
 
@@ -313,6 +280,7 @@ def _lifecycle_lock(root: Path, *, timeout: float = 15):
     if sys.platform != "darwin" or os.geteuid() == 0:
         raise RuntimeError("Installation lifecycle requires a non-root macOS user")
     root = root.expanduser().absolute()
+    _require_product_root(root)
     _lock_directory(root)
     root = root.resolve()
     _lock_directory(root / "data")
@@ -358,17 +326,10 @@ def _activate_release_locked(root: Path, target: Path) -> None:
     current, previous = root / "current", root / "previous"
     active = _verified_release(root, current.resolve()) if current.is_symlink() else None
     if active == target:
-        if _watcher_enabled(root, target):
-            _watcher_service_module().ensure(root)
         return
     saved_previous = _verified_release(root, previous.resolve()) if previous.is_symlink() else None
     service = _remote_service_module() if active is not None and _remote_plist_exists() else None
     remote_loaded = bool(service and service.status(root)["status"] in ("running", "loaded"))
-    watcher = _watcher_service_module() if active is not None and _watcher_plist_exists() else None
-    watcher_loaded = bool(watcher and watcher.status(root)["status"] in ("running", "loaded"))
-    target_watcher = _watcher_enabled(root, target)
-    if watcher_loaded:
-        watcher.stop_if_installed(root)
     remote_restarted = False
     try:
         if active is not None:
@@ -377,10 +338,6 @@ def _activate_release_locked(root: Path, target: Path) -> None:
         if remote_loaded:
             service.restart_if_installed(root)
             remote_restarted = True
-        if target_watcher:
-            _watcher_service_module().ensure(root)
-        elif watcher:
-            watcher.remove_if_installed(root)
     except BaseException as error:
         if active is not None:
             _atomic_pointer(root, "current", active)
@@ -400,15 +357,6 @@ def _activate_release_locked(root: Path, target: Path) -> None:
                 service.start(root)
         except Exception as restore_error:
             restore_errors.append(restore_error)
-        try:
-            if watcher and watcher_loaded:
-                # A failed/interrupted replacement may still be running.
-                watcher.stop_if_installed(root)
-                watcher.start(root)
-            elif target_watcher and active is not None:
-                _watcher_service_module().remove_if_installed(root)
-        except Exception as restore_error:
-            restore_errors.append(restore_error)
         if restore_errors:
             raise RuntimeError("Previous release restored, but an owned service could not be restarted") from restore_errors[0]
         raise
@@ -417,11 +365,11 @@ def _activate_release_locked(root: Path, target: Path) -> None:
 def rollback(root: Path) -> dict:
     root = root.expanduser().resolve()
     if not root.is_dir():
-        raise RuntimeError("No previous Mac Control MCP Server release available")
+        raise RuntimeError("No previous Mac Control Dot release available")
     with _lifecycle_lock(root) as root:
         pointer = root / "previous"
         if not pointer.is_symlink():
-            raise RuntimeError("No previous Mac Control MCP Server release available")
+            raise RuntimeError("No previous Mac Control Dot release available")
         target = _verified_release(root, pointer.resolve())
         data = root / "data"
         from mac_control.workspace_config import resolve as workspace_status
@@ -437,7 +385,7 @@ def rollback(root: Path) -> dict:
 
 def uninstall(root: Path) -> dict:
     root = root.expanduser().resolve()
-    marker = root / ".mac-control-installer-owned"
+    marker = root / ".mac-control-dot-installer-owned"
     if not marker.is_file() or marker.is_symlink():
         raise RuntimeError("Install ownership marker missing; refuse uninstall")
     with _lifecycle_lock(root) as locked_root:
@@ -445,7 +393,7 @@ def uninstall(root: Path) -> dict:
 
 
 def _uninstall_locked(root: Path) -> dict:
-    marker = root / ".mac-control-installer-owned"
+    marker = root / ".mac-control-dot-installer-owned"
     if not marker.is_file() or marker.is_symlink():
         raise RuntimeError("Install ownership marker missing; refuse uninstall")
     current = root / "current"
@@ -455,7 +403,7 @@ def _uninstall_locked(root: Path) -> dict:
             raise RuntimeError("Non-symlink activation pointer; refusing uninstall")
     releases = root / "releases"
     if not releases.is_dir() or releases.is_symlink():
-        raise RuntimeError("Mac Control MCP Server release folder not valid")
+        raise RuntimeError("Mac Control Dot release folder not valid")
     targets = list(releases.iterdir())
     for target in targets:
         _verified_release(root, target)
@@ -463,26 +411,24 @@ def _uninstall_locked(root: Path) -> dict:
     app = None
     if ownership.exists() or ownership.is_symlink():
         if ownership.is_symlink():
-            raise RuntimeError("Untrusted Mac Control MCP Server GUI ownership record")
+            raise RuntimeError("Untrusted Mac Control Dot GUI ownership record")
         owned = json.loads(ownership.read_text())
-        app = root / "apps/MacControlMCPServer.app"
-        if owned != {"app": str(app), "bundle": "org.maccontrol.mcpserver.gui",
+        app = root / "apps/MacControlDot.app"
+        if owned != {"app": str(app), "bundle": "org.maccontrol.dot.gui",
                      "installed_by": str(root)}:
             raise RuntimeError("GUI ownership record is inconsistent")
         if app.exists() or app.is_symlink():
             if app.is_symlink() or not app.is_dir():
-                raise RuntimeError("Mac Control MCP Server GUI app path is unsafe")
+                raise RuntimeError("Mac Control Dot GUI app path is unsafe")
             with (app / "Contents/Info.plist").open("rb") as fp:
                 import plistlib
-                if plistlib.load(fp).get("CFBundleIdentifier") != "org.maccontrol.mcpserver.gui":
+                if plistlib.load(fp).get("CFBundleIdentifier") != "org.maccontrol.dot.gui":
                     raise RuntimeError("Refusing to remove unrelated GUI app")
     try:
         from scripts.setup_network import assert_public_route_safe_for_uninstall
     except ModuleNotFoundError:
         from setup_network import assert_public_route_safe_for_uninstall
     assert_public_route_safe_for_uninstall(root, known_remote_service=_remote_plist_exists())
-    if _watcher_plist_exists():
-        _watcher_service_module().remove_if_installed(root)
     if _remote_plist_exists():
         _remote_service_module().remove_if_installed(root)
     if app is not None and app.exists():
@@ -515,120 +461,11 @@ def _uninstall_locked(root: Path) -> dict:
             "data_preserved": str(root / "data"), "stable_modified": False}
 
 
-def _save_chatbridge_key(data: Path) -> None:
-    """Persist only an explicitly supplied key for the owned background daemon."""
-    key = os.environ.get("MACCONTROL_CHATBRIDGE_API_KEY", "").strip()
-    if not key:
-        return
-    if len(key.encode()) > 4096 or "\n" in key or "\r" in key:
-        raise ValueError("Invalid ChatBridge key format")
-    path = data / "chatbridge_api_key.txt"
-    if path.exists() or path.is_symlink():
-        info = path.lstat()
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-                or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600):
-            raise PermissionError("Unsafe ChatBridge credential file")
-    temporary = data / (".chatbridge-key-" + os.urandom(6).hex())
-    fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    try:
-        with os.fdopen(fd, "w") as destination:
-            destination.write(key + "\n")
-            destination.flush()
-            os.fsync(destination.fileno())
-        os.replace(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
-
 def _ensure_required_tmux(provision) -> dict:
     """Provision required PTY support as part of the standard installer."""
     return provision(approved=True, interactive=False)
 
 
-
-def _validate_bundle(with_chatbridge: bool, with_watcher: bool,
-                     existing_chatbridge: bool = False) -> None:
-    """Watcher cannot be provisioned without ChatBridge, new or existing."""
-    if with_watcher and not (with_chatbridge or existing_chatbridge):
-        raise RuntimeError("Watcher requires ChatBridge; configure ChatBridge first")
-
-
-def _bundle_ready(bridge_present: bool, auth: dict, watcher_status: str) -> bool:
-    """One readiness condition for the ChatBridge+Watcher installation."""
-    return (bridge_present and auth.get("authenticated") is True
-            and watcher_status == "running")
-
-
-
-def _defer_owned_chatbridge_cooldown(root: Path, provider_url: str,
-                                      auth: dict, *, with_watcher: bool) -> bool:
-    """Allow a preexisting owner's MacControl-only update during cooldown.
-
-    Prove the configured provider is the loaded, installer-owned ChatBridge.
-    Never probe a second Legacy service or treat cooldown as authentication.
-    """
-    if not with_watcher or auth.get('status') != 'cooldown':
-        return False
-    root = Path(root).expanduser().resolve()
-    marker, pointer = root / '.mac-control-installer-owned', root / 'current'
-    if (not marker.is_file() or marker.is_symlink()
-            or marker.stat().st_uid != os.getuid() or not pointer.is_symlink()):
-        return False
-    try:
-        old_release = _verified_release(root, pointer.resolve())
-        if not _watcher_enabled(root, old_release):
-            return False
-        if _watcher_service_module().status(root).get('status') != 'running':
-            return False
-        try:
-            from scripts.setup_chatbridge_dependency import (
-                managed_service_label, managed_paths, owned_endpoint,
-                verify_managed_install)
-        except ModuleNotFoundError:
-            from setup_chatbridge_dependency import (
-                managed_service_label, managed_paths, owned_endpoint,
-                verify_managed_install)
-        verify_managed_install(root)
-        if provider_url.rstrip('/') != owned_endpoint(root):
-            return False
-        label = managed_service_label(root)
-        plist = Path.home() / 'Library/LaunchAgents' / (label + '.plist')
-        if not plist.is_file() or plist.is_symlink():
-            return False
-        info = plist.stat()
-        if info.st_uid != os.getuid() or info.st_nlink != 1 or info.st_mode & 0o022:
-            return False
-        with plist.open('rb') as stream:
-            service = plistlib.load(stream)
-        _, prefix, data = managed_paths(root)
-        variables = service['EnvironmentVariables']
-        workdir = Path(service['WorkingDirectory']).expanduser().resolve()
-        program = service['ProgramArguments'][0]
-        if (service.get('Label') != label
-                or service.get('ChatBridgeInstaller') != '1'
-                or workdir.parent != (prefix / 'releases').resolve()
-                or Path(variables['CHATBRIDGE_DB']).expanduser().resolve()
-                   != (data / 'state.db').resolve()
-                or Path(variables['CHATBRIDGE_CHROME_PROFILE']).expanduser().resolve()
-                   != (data / 'chrome-profile').resolve()
-                or Path(program).expanduser().resolve()
-                   != (workdir / '.venv/bin/python').resolve()):
-            return False
-        result = subprocess.run(['/bin/launchctl', 'print',
-                                 f'gui/{os.getuid()}/{label}'],
-                                capture_output=True, text=True,
-                                check=False, timeout=5)
-        output = result.stdout
-        return (result.returncode == 0
-                and f'path = {plist}' in output
-                and f'program = {program}' in output
-                and re.search(r'^\s*state = running$', output, re.MULTILINE) is not None
-                and re.search(r'^\s*pid = [1-9][0-9]*$', output, re.MULTILINE) is not None)
-    except (OSError, ValueError, KeyError, IndexError, TypeError,
-            RuntimeError, plistlib.InvalidFileException,
-            subprocess.SubprocessError):
-        return False
 
 def _release_venv_command(uv: str, release: Path) -> list[str]:
     """Prefer an isolated uv-managed Python to a potentially writable system runtime."""
@@ -636,72 +473,17 @@ def _release_venv_command(uv: str, release: Path) -> list[str]:
             str(release / ".venv")]
 
 
-def install(root: Path, with_chatbridge: bool = True, with_gui: bool | None = None,
-            chatbridge_source: Path | None = None,
-            chatbridge_url: str | None = None, with_watcher: bool = True,
-            workspace_requested: Path | None = None,
-            install_tmux: bool = False) -> dict:
+def install(root: Path, with_gui: bool | None = None,
+            workspace_requested: Path | None = None, install_tmux: bool = False) -> dict:
     with _lifecycle_lock(root) as locked_root:
-        return _install_locked(locked_root, with_chatbridge, with_gui,
-                               chatbridge_source, chatbridge_url, with_watcher,
-                               workspace_requested, install_tmux)
+        return _install_locked(locked_root, with_gui, workspace_requested, install_tmux)
 
 
-def _install_locked(root: Path, with_chatbridge: bool = True, with_gui: bool | None = None,
-                    chatbridge_source: Path | None = None,
-                    chatbridge_url: str | None = None, with_watcher: bool = True,
-                    workspace_requested: Path | None = None,
-                    install_tmux: bool = False) -> dict:
+def _install_locked(root: Path, with_gui: bool | None = None,
+                    workspace_requested: Path | None = None, install_tmux: bool = False) -> dict:
     info = paths(root)
     if sys.platform != "darwin":
         raise RuntimeError("Install is supported on macOS only")
-    connection_file = info.get("data", root / "data") / "chatbridge_connection.txt"
-    if connection_file.is_symlink():
-        raise RuntimeError("Refusing symlink ChatBridge connection file")
-    existing_bridge = connection_file.is_file()
-    _validate_bundle(with_chatbridge, with_watcher, existing_bridge)
-    provider_url = chatbridge_url or os.environ.get("MACCONTROL_CHATBRIDGE_URL", "http://127.0.0.1:8787")
-    chatbridge_auth = {"authenticated": False, "status": "not_configured"}
-    if with_chatbridge:
-        try:
-            from scripts.setup_chatbridge_dependency import (
-                ensure, browser_login_status, managed_paths, upgrade_managed,
-                quarantine_stale_alias)
-        except ModuleNotFoundError:
-            from setup_chatbridge_dependency import (
-                ensure, browser_login_status, managed_paths, upgrade_managed,
-                quarantine_stale_alias)
-        with quarantine_stale_alias(root):
-            bridge_info = ensure(provider_url, chatbridge_source, install_root=root)
-            if isinstance(bridge_info, dict):
-                provider_url = bridge_info.get("url", provider_url)
-                # Only the owner's exact managed dependency is upgradeable.
-                # Existing external/foreign services were already rejected by ensure.
-                managed_source, _, _ = managed_paths(root)
-                if chatbridge_source is None and managed_source.is_dir():
-                    upgrade_managed(root, url=provider_url)
-        if isinstance(bridge_info, dict):
-            chatbridge_auth = browser_login_status(provider_url, verify_idle=True)
-            if not chatbridge_auth["authenticated"]:
-                print("ChatBridge needs sign-in in the managed Chrome profile; "
-                      "finish login, then rerun --setup.", file=sys.stderr)
-    elif chatbridge_source is not None or chatbridge_url is not None:
-        raise RuntimeError("ChatBridge options cannot be used with --without-chatbridge")
-    elif existing_bridge:
-        try:
-            from scripts.setup_chatbridge_dependency import browser_login_status
-        except ModuleNotFoundError:
-            from setup_chatbridge_dependency import browser_login_status
-        provider_url = connection_file.read_text().strip()
-        chatbridge_auth = browser_login_status(provider_url, verify_idle=True)
-    # Existing, loaded, proven owner-managed ChatBridge may be in transient
-    # provider cooldown. An explicit Mac Control-only update preserves it and
-    # must not be misreported as a logout. New installs and foreign services
-    # retain the strict authenticated readiness gate.
-    auth_deferred = (not with_chatbridge and existing_bridge
-                     and _defer_owned_chatbridge_cooldown(
-                         root, provider_url, chatbridge_auth,
-                         with_watcher=with_watcher))
     uv = find_uv()
     if not uv:
         raise RuntimeError("uv missing: install uv from https://docs.astral.sh/uv/getting-started/installation/")
@@ -734,40 +516,6 @@ def _install_locked(root: Path, with_chatbridge: bool = True, with_gui: bool | N
             raise
     else:
         smoke(dest, data)
-    # Do not change the active release or stop an existing Watcher until
-    # ChatBridge has passed the authenticated browser readiness check.
-    if with_watcher and not chatbridge_auth["authenticated"] and not auth_deferred:
-        cooldown = chatbridge_auth.get("status") == "cooldown"
-        return {
-            "status": "setup_incomplete",
-            "reason": "chatbridge_provider_cooldown" if cooldown else "chatbridge_login_required",
-            "chatbridge_auth": chatbridge_auth,
-            "release": str(dest), "current": str(info["current"]),
-            "watcher": "pending_chatbridge_auth",
-            "next": (chatbridge_auth.get("next") if cooldown else
-                     "Sign in through ChatBridge's managed Chrome, then resume setup"),
-        }
-    if with_chatbridge:
-        _save_chatbridge_key(data)
-        # ChatBridge is an independent prerequisite and the ONLY browser owner.
-        # Setup uses ChatBridge's own installer; its lifecycle remains independent.
-        flags = data / "feature_flags.json"
-        original = json.loads(flags.read_text()) if flags.is_file() else {}
-        if not isinstance(original, dict):
-            raise ValueError("Invalid feature flags")
-        original["background_browser"] = True
-        original["watcher"] = with_watcher and chatbridge_auth["authenticated"]
-        connection = data / "chatbridge_connection.txt"
-        if connection.is_symlink():
-            raise RuntimeError("Refusing symlink ChatBridge connection file")
-        new_connection = connection.with_suffix(".tmp")
-        new_connection.write_text(provider_url.rstrip("/") + "\n")
-        new_connection.chmod(0o600)
-        new_connection.replace(connection)
-        temp = flags.with_name("feature_flags.tmp")
-        temp.write_text(json.dumps(original, indent=2) + "\n")
-        temp.chmod(0o600)
-        temp.replace(flags)
     gui_status = "skipped"
     flags = data / "feature_flags.json"
     if flags.is_symlink():
@@ -796,29 +544,17 @@ def _install_locked(root: Path, with_chatbridge: bool = True, with_gui: bool | N
         temp.chmod(0o600)
         temp.replace(flags)
         print("GUI helper " + gui_status + ". Owner must grant Accessibility and Screen Recording "
-              "in System Settings → Privacy & Security for ~/MacControlMCP/apps/MacControlMCPServer.app. "
+              "in System Settings → Privacy & Security for ~/MacControlDot/apps/MacControlDot.app. "
               "Installation cannot grant TCC permissions; interactive setup starts the helper "
               "and requests owner approval.", file=sys.stderr)
-    if not with_watcher:
-        old_flags["watcher"] = False
-        temp = flags.with_suffix(".tmp")
-        temp.write_text(json.dumps(old_flags, indent=2) + "\n")
-        temp.chmod(0o600)
-        temp.replace(flags)
-        if _watcher_plist_exists():
-            _watcher_service_module().remove_if_installed(root)
-    marker = info["root"] / ".mac-control-installer-owned"
+    marker = info["root"] / ".mac-control-dot-installer-owned"
     if marker.is_symlink():
         raise RuntimeError("Unsafe ownership marker")
     if not marker.exists():
-        marker.write_text("Mac Control MCP Server installation; data is not removed by uninstall.\n")
+        marker.write_text("Mac Control Dot installation; data is not removed by uninstall.\n")
         marker.chmod(0o600)
-    # Service provisioning is part of activation, so failed Watcher startup
-    # restores the previous pointer and any previously running remote service.
     _verified_release(info["root"], dest)
     _activate_release_locked(info["root"], dest)
-    watcher_status = (_watcher_service_module().status(root)["status"]
-                      if _watcher_enabled(root, dest) else "disabled")
     _install_manager_launcher(info["root"])
     try:
         from scripts.setup_cli_commands import register as register_cli
@@ -828,7 +564,7 @@ def _install_locked(root: Path, with_chatbridge: bool = True, with_gui: bool | N
     if any(value == "conflict" or value == "profile_conflict"
            for value in cli_commands.values()):
         print("CLI registration: existing commands or shell profile were preserved; "
-              "inspect cli_commands and use ~/MacControlMCP/current/bin/mclog as fallback.",
+              "inspect cli_commands and use ~/MacControlDot/current/bin/mclog as fallback.",
               file=sys.stderr)
     elif cli_commands.get("path") == "added_to_zprofile":
         print("CLI commands registered. Open a new Terminal or run: source ~/.zprofile",
@@ -859,20 +595,14 @@ def _install_locked(root: Path, with_chatbridge: bool = True, with_gui: bool | N
         cleanup = {"status": "skipped", "reason": type(exc).__name__}
         print("Release cleanup skipped; installed version remains active.", file=sys.stderr)
     pointer = info["current"]
-    bridge_present = with_chatbridge or existing_bridge
     gui_installed = gui_status != "skipped" or preserve_gui
-    ready = (tmux_status["available"] and gui_installed
-             and (_bundle_ready(bridge_present, chatbridge_auth, watcher_status)
-                  or (auth_deferred and bridge_present and watcher_status == "running")))
+    ready = tmux_status["available"] and gui_installed
     return {"status": "installed" if ready else "setup_incomplete",
-            **({"readiness_deferred": "provider_cooldown"} if auth_deferred else {}),
-            "watcher": watcher_status,
             "release_cleanup": cleanup,
             "tmux": tmux_status,
-            "chatbridge_auth": chatbridge_auth,
             "workspace": workspace_info, "release": str(dest),
             "current": str(pointer), "data": str(data),
-            "created_new_release": created, "browser_provider": "chatbridge" if with_chatbridge else "existing_configuration_preserved",
+            "created_new_release": created,
             "entrypoint": str(pointer / "bin/mac-control-stdio-mcp.sh"),
             "native_gui": gui_status,
             "cli_commands": cli_commands,
@@ -899,39 +629,12 @@ def _install_manager_launcher(root: Path) -> None:
 
 
 
-def _remove_managed_chatbridge(root: Path) -> bool:
-    """Stop and uninstall only the ChatBridge dependency owned under root."""
-    try:
-        from scripts import setup_chatbridge_dependency as cb
-    except ModuleNotFoundError:
-        import setup_chatbridge_dependency as cb
-    source, prefix, state = cb.managed_paths(root)
-    # A separate ChatBridge on the host is not owned by this installation.
-    if not any(path.exists() or path.is_symlink() for path in (source, prefix, state)):
-        return False
-    plist = Path.home() / ("Library/LaunchAgents/" + cb.MANAGED_LABEL + ".plist")
-    if not plist.exists() and not plist.is_symlink():
-        return False
-    cb.verify_managed_install(root)
-    script = source / "scripts/installer.py"
-    if script.is_symlink() or not script.is_file():
-        raise RuntimeError("Managed ChatBridge installer is missing; refusing to orphan the service")
-    completed = subprocess.run(
-        [sys.executable, str(script), "uninstall", "--prefix", str(prefix),
-         "--state-dir", str(state), "--label", cb.MANAGED_LABEL,
-         "--remove-app", "--purge-data", "--yes"],
-        cwd=source, check=False, timeout=180, capture_output=True, text=True)
-    if completed.returncode:
-        raise RuntimeError("Managed ChatBridge could not be uninstalled; its service was preserved or needs inspection")
-    return True
-
-
 def purge(root: Path) -> dict:
     """Delete a fully owned default installation only, after stopping owned services."""
     root = root.expanduser().absolute()
     if root != DEFAULT_ROOT or root.is_symlink():
-        raise RuntimeError("Full deletion allowed only at ~/MacControlMCP")
-    marker = root / ".mac-control-installer-owned"
+        raise RuntimeError("Full deletion allowed only at ~/MacControlDot")
+    marker = root / ".mac-control-dot-installer-owned"
     if not marker.is_file() or marker.is_symlink():
         raise RuntimeError("Refusing to purge a directory without installer ownership")
     with _lifecycle_lock(root) as locked_root:
@@ -947,13 +650,11 @@ def purge(root: Path) -> dict:
             from setup_network import assert_public_route_safe_for_uninstall
         assert_public_route_safe_for_uninstall(locked_root,
             known_remote_service=_remote_plist_exists())
-        dependency_removed = _remove_managed_chatbridge(locked_root)
         result = _uninstall_locked(locked_root)
         shutil.rmtree(locked_root)
     return {"status": "purged", "root": str(root),
             "user_workspace_preserved": saved_workspace,
             "owned_services_removed": True,
-            "managed_chatbridge_removed": dependency_removed,
             "releases_removed": result["removed_releases"]}
 
 
@@ -983,7 +684,7 @@ def main() -> int:
     action.add_argument("--uninstall", action="store_true", help="Remove installed binaries only; retain data")
     action.add_argument("--releases-cleanup", action="store_true",
                         help="Preview removable old releases (apply only with --yes)")
-    action.add_argument("--purge", action="store_true", help="Delete entire owned ~/MacControlMCP after confirmation")
+    action.add_argument("--purge", action="store_true", help="Delete entire owned ~/MacControlDot after confirmation")
     parser.add_argument("--yes", action="store_true", help="Confirm previously approved full removal")
     action.add_argument("--github-oauth-guide", action="store_true", help="Show GitHub OAuth App registration steps")
     action.add_argument("--setup-github-oauth", action="store_true", help="Owner-guided GitHub OAuth registration and credential setup")
@@ -992,7 +693,7 @@ def main() -> int:
     action.add_argument("--github-oauth-login-test", action="store_true", help="Open GitHub OAuth consent and test real authenticated MCP via browser")
     action.add_argument("--network-diagnose", action="store_true", help="Read-only check of IP and Tailscale status")
     action.add_argument("--network-guide", action="store_true", help="Tailscale Funnel instructions for no public IP")
-    action.add_argument("--enable-funnel", action="store_true", help="After owner confirmation, expose authenticated 127.0.0.1:3201 via Funnel")
+    action.add_argument("--enable-funnel", action="store_true", help="After owner confirmation, expose authenticated 127.0.0.1:3211 via Funnel")
     parser.add_argument("--public-url", help="Public HTTPS origin, e.g. https://your-mac.example.com")
     parser.add_argument("--network", action="store_true", help="Allow external public IP echo lookups for --network-diagnose")
     parser.add_argument("--github-login", help="GitHub username to authorize (or auto-detect logged-in gh CLI)")
@@ -1002,30 +703,12 @@ def main() -> int:
     gui.add_argument("--without-gui", dest="with_gui", action="store_false",
                      help="Skip GUI provisioning; preserve any existing helper")
     parser.set_defaults(with_gui=None)
-    browser = parser.add_mutually_exclusive_group()
-    browser.add_argument("--with-chatbridge", dest="with_chatbridge", action="store_true",
-                         help="Provision/verify ChatBridge explicitly; default on fresh --install only")
-    browser.add_argument("--without-chatbridge", dest="with_chatbridge", action="store_false",
-                         help="Skip ChatBridge setup; preserve any existing browser configuration")
-    parser.set_defaults(with_chatbridge=None)
-    parser.add_argument("--chatbridge-source", type=Path,
-                        help="Reviewed standalone ChatBridge checkout; enables installing dependency when absent")
-    parser.add_argument("--chatbridge-url",
-                        help="Existing local ChatBridge HTTP origin (default http://127.0.0.1:8787)")
-    parser.add_argument("--without-watcher", dest="with_watcher", action="store_false",
-                        help="Skip Watcher provisioning and stop its owned service if present")
-    parser.set_defaults(with_watcher=True)
     parser.add_argument("--workspace-root", type=Path,
                         help="Explicit user workspace outside install root (default ~/AgentWorkspace)")
     parser.add_argument("--install-tmux",action="store_true",
                         help="Owner authorizes installing tmux with Homebrew if missing")
     parser.add_argument("--language", choices=("ru", "en"), help="Choose setup language")
     args = parser.parse_args()
-    # Updating an installed Mac Control does not imply replacing, adopting,
-    # reconfiguring or even probing an independent browser service. On fresh
-    # install, preserve the existing opt-out-based setup contract.
-    with_chatbridge = (args.with_chatbridge if args.with_chatbridge is not None
-                       else not args.update)
     selected_language = args.language
     if args.install and sys.stdin.isatty() and selected_language is None:
         try:
@@ -1054,7 +737,7 @@ def main() -> int:
     if args.github_oauth_login_test:
         launcher = info["current"] / ".venv/bin/python"
         if not launcher.is_file():
-            raise RuntimeError("Install Mac Control MCP Server before running OAuth login test")
+            raise RuntimeError("Install Mac Control Dot before running OAuth login test")
         return run([str(launcher), str(SOURCE / "scripts/test_github_oauth_login.py"),
                     "--root", str(info["root"])], timeout=None).returncode
     if args.github_oauth_guide or args.setup_github_oauth or args.github_oauth_check or args.github_oauth_probe:
@@ -1076,8 +759,6 @@ def main() -> int:
                    "workspace_root": str(args.workspace_root or (info["root"].parent / "AgentWorkspace")),
                   "entrypoint": str(info["current"] / "bin/mac-control-stdio-mcp.sh"),
                   "installs_packages": True, "network_required": True,
-                  "watcher": "install_with_chatbridge" if args.with_watcher and with_chatbridge else "skip",
-                  "chatbridge": "reuse_or_install_latest_verified" if with_chatbridge else "skip_setup_preserve_existing",
                   "existing_stable_modified": False,
                   "native_background_gui": ("skip_preserve_existing" if args.with_gui is False else
                                             "explicit_prebuilt_install" if args.with_gui is True else
@@ -1098,9 +779,8 @@ def main() -> int:
             raise RuntimeError("Use --yes only after explicit full-removal confirmation")
         result = purge(args.root)
     else:
-        result = install(args.root, with_chatbridge, args.with_gui,
-                         args.chatbridge_source, args.chatbridge_url,
-                         with_watcher=args.with_watcher, workspace_requested=args.workspace_root,
+        result = install(args.root, args.with_gui,
+                         workspace_requested=args.workspace_root,
                          install_tmux=args.install_tmux)
     if args.install and result.get("status") == "installed":
         if not sys.stdin.isatty():
@@ -1124,5 +804,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, subprocess.CalledProcessError, RuntimeError, ValueError) as error:
-        print("Mac Control MCP Server local installation failed:", str(error), file=sys.stderr)
+        print("Mac Control Dot local installation failed:", str(error), file=sys.stderr)
         sys.exit(1)

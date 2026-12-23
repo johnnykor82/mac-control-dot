@@ -18,8 +18,6 @@ _ALTERNATIVES = {
     "gui": "Check gui_status, gui_windows and the tool's supported actions before retrying.",
     "fs": "Use project_roots for an approved root, then use a relative non-traversing path; inspect with fs_stat.",
     "git": "Call project_roots and git_status; choose an approved repository and a concrete Git path.",
-    "watcher": "Call watcher_guide and watcher_status; use a valid existing project/task ID and operation.",
-    "chrome": "Call chrome_chat_ui_status or chrome_orchestrator_status; verify the task ID and current chat state.",
     "mcp": "Call mcp_targets or mcp_bridge_list; choose an allowed target and valid JSON object.",
     "package": "Call package_capabilities; choose a listed supported formula or job ID.",
     "project": "Call project_roots to see approved project names and supported tasks.",
@@ -34,7 +32,6 @@ _KNOWN_REASONS = {
     "Invalid branch name": "Invalid Git branch name.",
     "Invalid command": "Command is invalid.",
     "Invalid terminal text": "Terminal text is invalid.",
-    "Invalid Watcher state path": "Watcher state path is invalid.",
     "File too large (512 KiB limit)": "Input file exceeds 512 KiB limit.",
     "Content exceeds 512 KiB": "Input content exceeds 512 KiB limit.",
     "Text length limit 1500": "Text exceeds 1500 characters.",
@@ -54,7 +51,6 @@ _KNOWN_REASONS = {
     "Invalid SSH host parameters": "SSH host registration parameters are invalid.",
     "Task archived; restore it before sending": "Chat task is archived; restore it before sending.",
     "No active branch": "Git repository has no active branch.",
-    "Expected JSON payload": "Watcher payload must be valid JSON.",
     "Invalid job ID": "Package job identifier is invalid.",
     "Invalid formula": "Package formula name is invalid.",
     "Task ID must be short": "Task ID must be short.",
@@ -96,7 +92,6 @@ def guided_validation_error(operation: str, handler: Callable,
         (operation == "ssh_exec" and message.startswith(("SSH_COMMAND_TOO_LONG:", "SSH_COMMAND_INVALID:")))
         or (operation == "terminal_exec" and message.startswith(
             ("TERMINAL_COMMAND_TOO_LONG:", "TERMINAL_COMMAND_INVALID:")))
-        or (operation.startswith("watcher_") and message.startswith("WATCHER_ID_INVALID:"))
         or (operation == "terminal_send" and message.startswith((
             "TERMINAL_TEXT_INVALID:", "TERMINAL_TEXT_TOO_LONG:",
             "TERMINAL_KEY_INVALID:", "TERMINAL_SEND_EMPTY:")))

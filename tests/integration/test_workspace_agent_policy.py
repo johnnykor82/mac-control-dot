@@ -1,4 +1,4 @@
-"""Mac Control MCP Server workspace-first MCP contract tests."""
+"""Mac Control Dot workspace-first MCP contract tests."""
 from __future__ import annotations
 import asyncio
 import json

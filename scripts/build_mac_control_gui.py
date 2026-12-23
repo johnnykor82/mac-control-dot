@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and optionally install an independent Mac Control MCP Server native macOS GUI helper.
+"""Build and optionally install an independent Mac Control Dot native macOS GUI helper.
 
 Never touches MacControlGUI.app (Stable), MacControlGUIDev.app (DEV), or
 their TCC permissions. A new macOS permission grant can be required.
@@ -19,9 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "src/mac_control/assets/gui_agent.swift"
 CAPTURE = ROOT / "scripts/dev_gui_window_capture.swift.part"
 NATIVE = ROOT / "scripts/dev_gui_native_background.swift.part"
-BUNDLE = "org.maccontrol.mcpserver.gui"
-APP_NAME = "MacControlMCPServer.app"
-EXEC_NAME = "MacControlMCPServer"
+BUNDLE = "org.maccontrol.dot.gui"
+APP_NAME = "MacControlDot.app"
+EXEC_NAME = "MacControlDot"
 SOURCE_ACTIVATE = "let success=app.activate(options:[])"
 
 
@@ -103,8 +103,8 @@ def build(install_root: Path) -> Path:
     metadata = {
         "CFBundleIdentifier": BUNDLE,
         "CFBundleExecutable": EXEC_NAME,
-        "CFBundleName": "MacControlMCPServer",
-        "CFBundleDisplayName": "Mac Control MCP Server",
+        "CFBundleName": "MacControlDot",
+        "CFBundleDisplayName": "Mac Control Dot",
         "CFBundleShortVersionString": "0.1.0",
         "CFBundleVersion": "2",
         "MacControlCaptureProtocol": "jpeg-base64-v1",
@@ -142,7 +142,7 @@ def install(root: Path, candidate: Path) -> dict:
         with (target / "Contents/Info.plist").open("rb") as stream:
             old_id = plistlib.load(stream).get("CFBundleIdentifier")
         if old_id != BUNDLE:
-            raise RuntimeError("Existing GUI app is not a Mac Control MCP Server installation")
+            raise RuntimeError("Existing GUI app is not a Mac Control Dot installation")
     staging = target.with_name("." + APP_NAME + ".pending-" + str(os.getpid()))
     if staging.exists():
         raise RuntimeError("GUI staging target already exists")
@@ -198,5 +198,5 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, subprocess.CalledProcessError, RuntimeError, ValueError) as exc:
-        print("Mac Control MCP Server GUI build/install failed:", str(exc), file=sys.stderr)
+        print("Mac Control Dot GUI build/install failed:", str(exc), file=sys.stderr)
         sys.exit(1)

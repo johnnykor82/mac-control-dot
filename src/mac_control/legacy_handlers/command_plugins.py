@@ -391,9 +391,3 @@ def register(mcp):
 
     from .gui_ops import register as register_gui_ops
     register_gui_ops(mcp)
-
-    from .chrome_orchestrator_ops import register as register_chrome_orchestrator
-    register_chrome_orchestrator(mcp)
-
-    from .watcher_ops import register as register_watcher_ops
-    register_watcher_ops(mcp)

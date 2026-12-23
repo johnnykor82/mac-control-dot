@@ -14,3 +14,5 @@ dist/
 
 # Owner-only rollback assets: do not commit.
 private-media-rollback-20261020/
+
+.test-work/

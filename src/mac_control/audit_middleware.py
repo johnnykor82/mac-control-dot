@@ -44,7 +44,7 @@ _SAFE_ENUM_VALUES = {
         "terminal_send", "terminal_close", "status", "list", "read", "write",
         "scan", "query", "inspect", "run", "start", "stop", "open", "close",
         "gui_status", "gui_windows", "ssh_exec", "custom_command",
-        "custom_query", "watcher_status", "mcp_targets", "mcp_diagnostics",
+        "custom_query", "mcp_targets", "mcp_diagnostics",
     )),
 }
 

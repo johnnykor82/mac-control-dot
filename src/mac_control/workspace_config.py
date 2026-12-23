@@ -76,7 +76,7 @@ def default_root(data_root: Path = DATA_ROOT) -> Path:
     # A preview/development session must not share the real user workspace.
     if data_root == DEFAULT_DATA_ROOT:
         return Path.home() / "AgentWorkspace-Dev"
-    # Standard ~/MacControlMCP/data => ~/AgentWorkspace; custom installs
+    # Standard ~/MacControlDot/data => ~/AgentWorkspace; custom installs
     # use a sibling outside their independent installation directory.
     return data_root.parent.parent / "AgentWorkspace"
 

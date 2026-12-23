@@ -1,7 +1,7 @@
 # Independent user workspace — beta.22
 
 Mac Control's installer owns releases, GUI, dependencies, runtime state,
-config and service logs under `~/MacControlMCP/`. User-generated sources,
+config and service logs under `~/MacControlDot/`. User-generated sources,
 repositories, databases and artifacts belong **outside** the installation,
 by default in `~/AgentWorkspace/` with `projects/`, `shared/`,
 `artifacts/`, `downloads/` and `scratch/`.
@@ -14,12 +14,12 @@ Changing the path does not move files and must not create a phantom local
 directory when an external disk has been unmounted.
 
 ```sh
-maccontrol workspace status
-maccontrol workspace set /Volumes/ExternalDisk/AgentWorkspace
-maccontrol workspace inventory --from ~/chatgpt-mcp/workspace
-maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server
+maccontrol-dot workspace status
+maccontrol-dot workspace set /Volumes/ExternalDisk/AgentWorkspace
+maccontrol-dot workspace inventory --from ~/chatgpt-mcp/workspace
+maccontrol-dot workspace migrate --from ~/chatgpt-mcp/workspace --name old-server
 # Copy only after explicit consent, never during install/update:
-maccontrol workspace migrate --from ~/chatgpt-mcp/workspace --name old-server --execute --yes
+maccontrol-dot workspace migrate --from ~/chatgpt-mcp/workspace --name old-server --execute --yes
 ```
 
 Migration defaults to a read-only dry-run, reporting file counts, bytes,
@@ -46,13 +46,3 @@ their populated legacy workspace until migration is explicitly requested.
 
 This is a **default location and data-lifecycle separation**, not a
 sandbox or restriction on authorized operations outside that location.
-
-### Watcher reports and backward compatibility
-
-New Watcher human-readable browser results and file-task reports are saved
-under `workspace_root/artifacts/watcher-results/` and
-`workspace_root/artifacts/watcher-reports/`. Its internal task database,
-locks and service configuration remain under the product data directory.
-Historical indexed reports at their original paths remain readable, and
-install/update will not move or overwrite them. Changing the user workspace
-path does not relocate existing reports.

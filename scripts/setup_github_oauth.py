@@ -31,7 +31,7 @@ except ImportError:
         from setup_language import choose_language, detect_language, text
 
 
-DEFAULT_ROOT = Path.home() / "MacControlMCP"
+DEFAULT_ROOT = Path.home() / "MacControlDot"
 GITHUB_NEW_APP_URL = "https://github.com/settings/applications/new"
 GITHUB_USER_PATTERN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 CLIENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9_]{8,128}$")
@@ -43,7 +43,7 @@ def public_origin(value: str) -> str:
     parsed = urlsplit(value.strip())
     if (parsed.scheme != "https" or not parsed.hostname or parsed.username or
             parsed.password or parsed.query or parsed.fragment or
-            not (parsed.path in ("", "/") or re.fullmatch(r"/maccontrol(?:-[2-9][0-9]?)?", parsed.path))):
+            not (parsed.path in ("", "/") or re.fullmatch(r"/maccontrol-dot(?:-[2-9][0-9]?)?", parsed.path))):
         raise ValueError("Public URL must be an HTTPS origin, without paths or credentials")
     if parsed.hostname in ("localhost", "127.0.0.1", "::1") or parsed.hostname.endswith(".local"):
         raise ValueError("OAuth callback must use a publicly reachable HTTPS host")
@@ -77,7 +77,7 @@ def github_account(login: str | None, *, allow_gh: bool = True) -> tuple[str, st
     request = urllib.request.Request(
         "https://api.github.com/users/" + login,
         headers={"Accept": "application/vnd.github+json",
-                 "User-Agent": "MacControlMac Control MCP ServerOAuthInstaller/1.0"},
+                 "User-Agent": "MacControlMac Control DotOAuthInstaller/1.0"},
     )
     with urllib.request.urlopen(request, timeout=10) as response:
         value = json.load(response)
@@ -92,7 +92,7 @@ def github_account(login: str | None, *, allow_gh: bool = True) -> tuple[str, st
 def guide(url: str, login: str | None, language=None) -> None:
     language = language or detect_language()
     if language == "ru":
-        print("\nMac Control MCP Server — настройка GitHub OAuth App")
+        print("\nMac Control Dot — настройка GitHub OAuth App")
         print("1. Проверьте публичный HTTPS-адрес и сетевой туннель.")
         print("2. Войдите в GitHub как владелец этого Mac и откройте:")
         print("   " + GITHUB_NEW_APP_URL)
@@ -100,7 +100,7 @@ def guide(url: str, login: str | None, language=None) -> None:
         print("   Нужен OAuth App. GitHub App — другой тип приложения.")
         print("   Срок действия токенов пользователя — отдельная настройка, не Client Secret.")
         print("   При желании отключите их истечение в настройках GitHub; длительный срок повышает риск при утечке.")
-        print("   Application name: Mac Control MCP Server (имя вашего компьютера)")
+        print("   Application name: Mac Control Dot (имя вашего компьютера)")
         print("   Homepage URL: " + url)
         print("   Authorization callback URL: " + url + "/auth/callback")
         print("   Enable Device Flow: не включать (для MCP OAuth-прокси не требуется)")
@@ -111,11 +111,11 @@ def guide(url: str, login: str | None, language=None) -> None:
             print("   Разрешённый аккаунт GitHub: @" + login)
         print("   Приложение запрашивает только read:user; доступ к репозиториям не требуется.")
         print("   Не отправляйте Client Secret, токены или ключи подписи в чат с ИИ.")
-        print("7. После настройки запустите локальный удалённый сервер Mac Control MCP Server,")
+        print("7. После настройки запустите локальный удалённый сервер Mac Control Dot,")
         print("   опубликуйте его через HTTPS под вашим управлением и войдите через MCP-клиент")
         print("   с поддержкой OAuth. Проверьте, что другим аккаунтам GitHub отказано в доступе.\n")
         return
-    print("\nMac Control MCP Server — GitHub OAuth App setup guide")
+    print("\nMac Control Dot — GitHub OAuth App setup guide")
     print("1. First verify your public HTTPS address and network tunnel.")
     print("2. Sign in to GitHub as the owner of this Mac, then open:")
     print("   " + GITHUB_NEW_APP_URL)
@@ -123,7 +123,7 @@ def guide(url: str, login: str | None, language=None) -> None:
     print("   Use an OAuth App. GitHub App is a different application type.")
     print("   User token expiration is a separate setting; it is not the Client Secret.")
     print("   You may disable expiration in GitHub settings; long-lived tokens increase the impact of a leak.")
-    print("   Application name: Mac Control MCP Server (your machine nickname)")
+    print("   Application name: Mac Control Dot (your machine nickname)")
     print("   Homepage URL: " + url)
     print("   Authorization callback URL: " + url + "/auth/callback")
     print("   Enable Device Flow: no (not required for MCP OAuth proxy)")
@@ -134,7 +134,7 @@ def guide(url: str, login: str | None, language=None) -> None:
         print("   GitHub account to authorize: @" + login)
     print("   The application requests read:user only; it does not need repository access.")
     print("   Never send Client Secret, tokens or signing keys through an AI chat.")
-    print("7. Once configured, start Mac Control MCP Server's loopback remote server,")
+    print("7. Once configured, start Mac Control Dot's loopback remote server,")
     print("   expose it through owner-controlled HTTPS, and sign in with an")
     print("   OAuth-capable MCP client. Check that other GitHub accounts are denied.\n")
 
@@ -147,8 +147,8 @@ def destination(root: Path) -> Path:
     data = root / "data"
     if root.is_symlink() or data.is_symlink():
         raise RuntimeError("Install/data root must not be a symlink")
-    if not root.is_dir() or not (root / ".mac-control-installer-owned").is_file():
-        raise RuntimeError("Install Mac Control MCP Server before configuring OAuth")
+    if not root.is_dir() or not (root / ".mac-control-dot-installer-owned").is_file():
+        raise RuntimeError("Install Mac Control Dot before configuring OAuth")
     if not data.is_dir():
         raise RuntimeError("MCP Server data directory missing")
     if data.stat().st_mode & 0o077:

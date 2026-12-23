@@ -17,12 +17,15 @@ class GUIIPCReliabilityTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.socket_path = self.base / "gui.sock"
-        self.helper = self.base / "MacControlGUIDev.app" / "Contents" / "MacOS" / "MacControlGUIDev"
+        self.helper = self.base / "MacControlDot.app" / "Contents" / "MacOS" / "MacControlDot"
         self.helper.parent.mkdir(parents=True)
         self.helper.write_text("test helper fixture")
 
     def listen(self):
-        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        except PermissionError:
+            self.skipTest("Host sandbox does not permit Unix sockets; requires macOS lab")
         server.bind(str(self.socket_path))
         server.listen(2)
         self.addCleanup(server.close)
@@ -57,7 +60,7 @@ class GUIIPCReliabilityTests(unittest.TestCase):
         listeners[0].close()
 
     def test_portable_product_launch_receives_the_endpoint_data_root(self):
-        helper = self.helper.with_name("MacControlMCPServer")
+        helper = self.helper.with_name("MacControlDot")
         helper.write_text("portable fixture")
         endpoint = self.base / "run/maccontrol-gui.sock"
         endpoint.parent.mkdir()

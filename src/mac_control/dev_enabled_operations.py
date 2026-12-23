@@ -54,15 +54,6 @@ LOCAL_BRIDGE_READ_OPERATIONS = frozenset({
 # All current Stable operations are available over LOCAL, explicitly configured Dev stdio.
 # HTTP preview remains strictly read-only; removed legacy commands are excluded.
 LOCAL_MUTATION_OPERATIONS = frozenset({
-    'chrome_chat_adopt',
-    'chrome_chat_archive',
-    'chrome_chat_cleanup',
-    'chrome_chat_new',
-    'chrome_chat_restore',
-    'chrome_chat_save',
-    'chrome_chat_send',
-    'chrome_chat_switch',
-    'chrome_orchestrator_launch',
     'fs_mkdir',
     'fs_move',
     'fs_replace',
@@ -103,56 +94,27 @@ LOCAL_MUTATION_OPERATIONS = frozenset({
     'terminal_open',
     'terminal_resize',
     'terminal_send',
-    'watcher_approve_goal',
-    'watcher_reconcile_goal_review',
-    'watcher_return_for_rework',
-    'watcher_spawn_subagent',
-    'watcher_followup_browser_task',
-    'watcher_register_browser_project',
-    'watcher_dispatch_browser_task',
-    'watcher_resolve_current_chat',
-    'watcher_ack_delivery',
-    'watcher_ack_wakeup',
-    'watcher_cancel_wakeup',
-    'watcher_pause_project',
-    'watcher_register_file_task',
-    'watcher_register_project',
-    'watcher_register_task',
-    'watcher_resume_project',
-    'watcher_resume_task',
-    'watcher_schedule_wakeup',
-    'watcher_submit_report',
     'ssh_diagnostic',
 })
 
 LOCAL_COMPAT_READ_OPERATIONS = frozenset({
-    'chrome_chat_read',
-    'chrome_chat_ui_status',
-    'chrome_chat_wait',
-    'chrome_orchestrator_status',
     'launchd_status',
     'local_http_probe',
     'package_job_status',
     'ssh_auth_diagnostics',
     'ssh_identity_inspect',
     'ssh_profile_inventory',
-    'watcher_error_status',
-    'watcher_get_wakeup',
-    'watcher_guide',
-    'watcher_list_wakeups',
-    'watcher_read_report',
-    'watcher_read_result',
-    'watcher_status',
 })
 
 def operation_enabled(name: str) -> bool:
     """Expose shipped tools; report missing dependencies on invocation.
 
     feature_flags.json describes installation state, not a hidden second
-    authorization mechanism. Actual GUI/Watcher/ChatBridge handlers retain
+    authorization mechanism. Actual GUI handlers retain
     their component availability checks.
     """
-    return True
+    from .tool_annotation_policy import TOOL_ANNOTATIONS
+    return name in TOOL_ANNOTATIONS
 
 
 def register_preview_operations(mcp, *, include_mutations: bool = False) -> None:
@@ -177,14 +139,6 @@ def register_preview_operations(mcp, *, include_mutations: bool = False) -> None
             continue
         found = registry[name]
         desc = (found.handler.__doc__ or name).strip()
-        if name.startswith("watcher_") and name != "watcher_guide":
-            desc += (
-                "\n\nOrchestration: call watcher_guide before first use for the full"
-                " BF23 workflow. Use watcher_status to reconcile durable states."
-                " Queueing is not completion; verify the immutable report,"
-                " acknowledge receipt with watcher_ack_delivery, then independently"
-                " approve or return for rework. Never resend an uncertain request."
-            )
         if not found.read_only:
             desc += "\n\n" + workspace_short_instruction()
         mcp.tool(name=name, description=desc, annotations={

@@ -104,18 +104,7 @@ class NativeUvDiscoveryTests(unittest.TestCase):
         self.assertFalse(run.call_args.kwargs.get("shell", False))
         self.assertEqual(run.call_args.kwargs["timeout"], 5)
 
-    def test_chatbridge_native_uv_is_found_outside_path(self):
-        uv = "/home/test/.local/share/chatbridge/tools/uv/aarch64-apple-darwin/uv"
-        with patch.object(subprocess, "run", side_effect=lambda args, **kwargs: SimpleNamespace(returncode=0 if args[2] == uv else 1)):
-            self.assertEqual(runtime_tools.find_uv(), uv)
 
-    def test_intel_mac_can_find_chatbridge_uv_outside_path(self):
-        uv = "/home/test/.local/share/chatbridge/tools/uv/x86_64-apple-darwin/uv"
-        with patch.object(platform, "machine", return_value="x86_64"), \
-             patch.object(runtime_tools.shutil, "which", return_value=None), \
-             patch.object(runtime_tools.os, "access", side_effect=lambda path, mode: str(path) == uv), \
-             patch.object(subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="0\n")):
-            self.assertEqual(runtime_tools.find_uv(), uv)
 
     def test_native_candidates_must_be_executable_files(self):
         for target, name in ((runtime_tools.Path, "is_file"), (runtime_tools.os, "access")):

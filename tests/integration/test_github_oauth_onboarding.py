@@ -20,9 +20,9 @@ class GitHubOnboardingTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name) / "Mac Control MCP Server"
+        self.root = Path(self.tmp.name) / "Mac Control Dot"
         self.root.mkdir(mode=0o700)
-        (self.root / ".mac-control-installer-owned").write_text("owned")
+        (self.root / ".mac-control-dot-installer-owned").write_text("owned")
         (self.root / "data").mkdir(mode=0o700)
         self.path = self.root / "data/remote_auth.json"
 
@@ -72,7 +72,7 @@ class GitHubOnboardingTests(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
     def test_install_ownership_required(self):
-        (self.root / ".mac-control-installer-owned").unlink()
+        (self.root / ".mac-control-dot-installer-owned").unlink()
         with self.assertRaises(RuntimeError):
             oauth.destination(self.root)
 

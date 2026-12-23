@@ -18,7 +18,7 @@ class InstalledToolVisibilityTests(unittest.TestCase):
             }))
             with patch.dict(os.environ, {"MAC_CONTROL_DATA_ROOT": str(data)}), \
                  patch.object(enabled, "DATA_ROOT", data):
-                for tool in ("watcher_status", "gui_screenshot", "chrome_chat_read"):
+                for tool in ("gui_screenshot", "terminal_exec", "fs_read"):
                     with self.subTest(tool=tool):
                         self.assertTrue(enabled.operation_enabled(tool))
 

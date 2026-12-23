@@ -29,8 +29,8 @@ except ImportError:  # Allow direct execution: python scripts/setup_network.py
     from setup_github_oauth import check as check_oauth, public_origin
     from shared_funnel_routes import choose, analyze, backend_for, compare_preserved
 
-DEFAULT_ROOT = Path.home() / "MacControlMCP"
-PORT = 3201
+DEFAULT_ROOT = Path.home() / "MacControlDot"
+PORT = 3211
 
 
 def run(argv: list[str], timeout: int = 12) -> subprocess.CompletedProcess:
@@ -205,7 +205,7 @@ def assert_public_route_safe_for_uninstall(root: Path, *, known_remote_service: 
         print("Перед остановкой Mac Control отключите его публичный маршрут на HTTPS-прокси.")
         print("Уберите проброс TCP 443 только если им не пользуются другие сайты и сервисы.")
         print(f"Удалите только маршрут {origin} к 127.0.0.1:{PORT}, сохранив чужие сайты и маршруты.")
-        print("Иначе после удаления другой процесс на локальном порту 3201 может стать доступен из интернета.")
+        print("Иначе после удаления другой процесс на локальном порту 3211 может стать доступен из интернета.")
         if not sys.stdin.isatty():
             raise RuntimeError("Нужно интерактивное подтверждение владельца: публичный proxy/port-forward отключён")
         if input_fn("После отключения этого публичного маршрута введите DISABLED для продолжения удаления: ") != "DISABLED":
@@ -229,7 +229,7 @@ def assert_public_route_safe_for_uninstall(root: Path, *, known_remote_service: 
         # still share 443. The installer must never require removing them.
         return {"status": "no_owned_public_routes", "other_routes_preserved": True}
     if state["status"] != "empty":
-        raise RuntimeError("Остановка/удаление запрещены до отключения публичного маршрута 3201. " + instructions)
+        raise RuntimeError("Остановка/удаление запрещены до отключения публичного маршрута 3211. " + instructions)
     return {"status": "no_active_routes"}
 
 
@@ -422,13 +422,13 @@ def guide(*, language: str = "en") -> None:
     print(text(language, '5. Configure your own GitHub OAuth App in Mac Control using the resulting', '5. Настройте своё приложение GitHub OAuth в Mac Control для полученного адреса:'))
     print(text(language, '   HTTPS origin: https://YOUR-DEVICE.YOUR-TAILNET.ts.net', '   HTTPS-адрес: https://YOUR-DEVICE.YOUR-TAILNET.ts.net'))
     print(text(language, '   callback: https://YOUR-DEVICE.YOUR-TAILNET.ts.net/auth/callback', '   Адрес возврата: https://YOUR-DEVICE.YOUR-TAILNET.ts.net/auth/callback'))
-    print(text(language, "6. Start Mac Control's AUTHENTICATED loopback service on 127.0.0.1:3201.", '6. Запустите локальный сервис Mac Control С АВТОРИЗАЦИЕЙ на 127.0.0.1:3201.'))
+    print(text(language, "6. Start Mac Control's AUTHENTICATED loopback service on 127.0.0.1:3211.", '6. Запустите локальный сервис Mac Control С АВТОРИЗАЦИЕЙ на 127.0.0.1:3211.'))
     print(text(language, '7. Confirm unauthenticated /mcp requests return HTTP 401.', '7. Убедитесь, что запросы к /mcp без авторизации возвращают HTTP 401.'))
     print(text(language, "8. Run this guide's --enable-funnel with explicit owner consent.", '8. Запустите этот скрипт с --enable-funnel и явным подтверждением владельца.'))
-    print(text(language, '   Underlying Tailscale CLI command: tailscale funnel --bg 3201', '   Используемая команда Tailscale CLI: tailscale funnel --bg 3201'))
+    print(text(language, '   Underlying Tailscale CLI command: tailscale funnel --bg 3211', '   Используемая команда Tailscale CLI: tailscale funnel --bg 3211'))
     print(text(language, '9. Check tailscale funnel status, external HTTPS and actual GitHub OAuth.', '9. Проверьте tailscale funnel status, HTTPS из внешней сети и вход через GitHub OAuth.'))
     print(text(language, '   Tailscale Serve is tailnet-only; Funnel is public HTTPS.', '   Tailscale Serve доступен только в сети Tailscale; Funnel предоставляет публичный HTTPS.'))
-    print(text(language, '   DO NOT expose the unauthenticated DEV preview port 3101.', '   НЕ открывайте доступ к порту DEV-просмотра 3101 без авторизации.'))
+    print(text(language, '   DO NOT expose the unauthenticated DEV preview port 3111.', '   НЕ открывайте доступ к порту DEV-просмотра 3111 без авторизации.'))
     print(text(language, 'Docs: https://tailscale.com/docs/features/tailscale-funnel', 'Документация: https://tailscale.com/docs/features/tailscale-funnel'))
     print("      https://tailscale.com/docs/reference/tailscale-cli/funnel")
 

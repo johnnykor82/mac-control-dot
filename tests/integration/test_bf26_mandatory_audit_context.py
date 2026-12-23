@@ -16,7 +16,7 @@ FIELDS = {"task_id", "action", "authorization_basis"}
 
 def test_all_registered_tools_have_required_audit_context():
     tools = asyncio.run(make_server(include_mutations=True).list_tools())
-    assert len(tools) >= 125
+    assert len(tools) >= 89
     for tool in tools:
         params = tool.parameters
         assert "audit_context" in params.get("properties", {}), tool.name

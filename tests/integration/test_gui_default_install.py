@@ -67,12 +67,12 @@ class GuiInstallTests(unittest.TestCase):
         root, _, _ = self.provision
         for action in ("--install", "--update"):
             for flag, expected in ((None, None), ("--with-gui", True), ("--without-gui", False)):
-                argv = ["installer", action, "--without-chatbridge", "--root", str(root)]
+                argv = ["installer", action, "--root", str(root)]
                 if flag:
                     argv.append(flag)
                 with patch.object(installer.sys, "argv", argv), patch.object(installer, "install", return_value={}) as install:
                     self.assertEqual(installer.main(), 0)
-                self.assertIs(install.call_args.args[2], expected)
+                self.assertIs(install.call_args.args[1], expected)
 
     def test_direct_builder_refuses_unknown_app_before_build(self):
         root, home, _ = self.provision
@@ -108,7 +108,7 @@ class GuiInstallTests(unittest.TestCase):
         app = managed_app(root, home)
         (root / "data/feature_flags.json").write_text('{"native_gui": true}')
         with patch.object(installer, "source_id", return_value="next-release"):
-            result = installer.install(root, with_chatbridge=False, with_watcher=False, with_gui=False)
+            result = installer.install(root, with_gui=False)
         self.assertEqual(result["native_gui"], "reused")
         self.assertTrue(app.exists())
         self.assertTrue(json.loads((root / "data/feature_flags.json").read_text())["native_gui"])
@@ -126,7 +126,7 @@ class GuiInstallTests(unittest.TestCase):
         metadata_file.write_bytes(plistlib.dumps(data))
         (root / "data/feature_flags.json").write_text('{"native_gui": true}')
         with self.assertRaisesRegex(RuntimeError, "capture protocol"):
-            installer.install(root, with_chatbridge=False, with_watcher=False,
+            installer.install(root,
                               with_gui=False)
         self.assertTrue(app.is_dir())
         self.assertFalse(any(item[0] == "prebuilt_gui_replace" for item in commands))
@@ -149,6 +149,8 @@ def provision(tmp_path, monkeypatch):
     def copy(dest):
         (dest / "bin").mkdir()
         (dest / "bin/mac-control-stdio-mcp.sh").touch()
+        (dest / "src/mac_control").mkdir(parents=True)
+        (dest / "src/mac_control/dot_product.py").write_text("PRODUCT_ID = 'mac-control-dot'\n")
     monkeypatch.setattr(installer, "copy_source", copy)
     commands = []
     def run(argv, **kwargs):
@@ -177,7 +179,7 @@ def provision(tmp_path, monkeypatch):
 
 def check_default_installs_gui_and_clipboard_without_start(provision):
     root, home, commands = provision
-    installer.install(root, with_chatbridge=False, with_watcher=False)
+    installer.install(root)
     assert any(c[0] == "prebuilt_gui_replace" for c in commands)
     assert any(c[0] == "prebuilt_clipboard" for c in commands)
     assert not any(c[0] in ("open", "/usr/bin/open", "launchctl") for c in commands)
@@ -187,7 +189,7 @@ def check_update_reuses_app_but_provisions_clipboard(provision):
     root, home, commands = provision
     app = managed_app(root, home)
     before = (app / "Contents/MacOS" / gui.EXEC_NAME).read_bytes()
-    result = installer.install(root, with_chatbridge=False, with_watcher=False)
+    result = installer.install(root)
     assert result["native_gui"] == "reused"
     assert (app / "Contents/MacOS" / gui.EXEC_NAME).read_bytes() == before
     assert not any(c[0] == "prebuilt_gui_replace" for c in commands)
@@ -198,10 +200,10 @@ def check_update_reuses_app_but_provisions_clipboard(provision):
 def check_explicit_rebuild_and_opt_out(provision):
     root, home, commands = provision
     managed_app(root, home)
-    installer.install(root, with_chatbridge=False, with_watcher=False, with_gui=True)
+    installer.install(root, with_gui=True)
     assert any(c[0] == "prebuilt_gui_replace" for c in commands)
     commands.clear()
-    installer.install(root, with_chatbridge=False, with_watcher=False, with_gui=False)
+    installer.install(root, with_gui=False)
     assert not any(c[0] == "prebuilt_gui_replace" for c in commands)
     assert any(c[0] == "prebuilt_clipboard" for c in commands)
 
@@ -218,7 +220,7 @@ def unknown_or_damaged_app_refused(provision, damage):
     with patch.object(gui.subprocess, "run", side_effect=(
             subprocess.CalledProcessError(1, "codesign") if damage == "signature" else None)):
         with unittest.TestCase().assertRaises((RuntimeError, subprocess.CalledProcessError)):
-            installer.install(root, with_chatbridge=False, with_watcher=False, with_gui=True)
+            installer.install(root, with_gui=True)
     assert app.exists()
 
 

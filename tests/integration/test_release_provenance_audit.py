@@ -124,7 +124,7 @@ class PayloadAuditTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         tag = "v0.1.0-beta.55"
         payload = release_payload_audit.build_archive(
-            root, prefix="mac-control-mcp-server-" + tag,
+            root, prefix="mac-control-dot-" + tag,
         )
         with tempfile.TemporaryDirectory() as temporary:
             extracted = maccontrol_manager.unpack_release(

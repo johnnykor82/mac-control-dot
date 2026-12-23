@@ -1,6 +1,5 @@
-# mclog — Mac Control MCP Server audit monitor
+# mclog — Mac Control Dot audit monitor
 
-A bundled, **read-only** curses dashboard for observing locally authorized MCP tool calls. It is installed with the Mac Control MCP Server core release and does not require ChatBridge, GUI permissions, GitHub OAuth or Tailscale.
 
 ## Start / Запуск
 
@@ -13,12 +12,12 @@ mclog
 The installer registers `mclog` (and `maccontrol`) in `~/.local/bin`, creating an owner-only launcher.
 If needed, it adds `~/.local/bin` to the login shell `PATH` through an idempotent `~/.zprofile` block.
 Start a new Terminal or run `source ~/.zprofile` to activate the change.
-Without a PATH entry, use `~/MacControlMCP/current/bin/mclog`. Uninstall removes only owned launchers.
+Without a PATH entry, use `~/MacControlDot/current/bin/mclog`. Uninstall removes only owned launchers.
 
 The launcher follows the currently activated version and automatically reads:
 
 ```text
-~/MacControlMCP/data/logs/audit.jsonl*
+~/MacControlDot/data/logs/audit.jsonl*
 ```
 
 For a custom root, invoke that installation's `current/bin/mclog`. The viewer also supports `--log-dir /path/to/logs` for explicitly permitted logs.

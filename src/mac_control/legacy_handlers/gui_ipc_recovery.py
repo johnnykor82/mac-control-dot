@@ -128,7 +128,7 @@ def connect(endpoint, helper, timeout=20):
                     raise GUIIPCError("helper_not_running", "GUI app executable missing", endpoint=endpoint)
                 # LaunchServices does not reliably inherit the server environment.
                 arguments = ['/usr/bin/open', '-a', str(helper.parents[2]), '--args', '--serve']
-                if helper.name == "MacControlMCPServer":
+                if helper.name == "MacControlDot":
                     arguments.extend(['--data-root', str(endpoint.parent.parent)])
                 try:
                     result = subprocess.run(

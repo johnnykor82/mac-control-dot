@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-from mac_control import account_profile, background_browser_ops, background_native_ops
+from mac_control import account_profile, background_native_ops
 from mac_control.mandatory_audit_context import install_registration
 from scripts.dev_mcp_server import make_server
 
@@ -23,7 +23,6 @@ def registered_tools():
     # Enumerate the FULL 143-name contract without enabling runtime permissions
     # or executing any tool handlers.
     with (
-        patch.object(background_browser_ops, "enabled", return_value=True),
         patch.object(background_native_ops, "enabled", return_value=True),
     ):
         server = make_server(include_mutations=True)
@@ -35,9 +34,9 @@ class ToolAnnotationTrustTests(TestCase):
     def test_exact_143_policy_declares_all_four_boolean_hints(self):
         from mac_control.tool_annotation_policy import TOOL_ANNOTATIONS
         with BASELINE.open(newline="") as stream:
-            names = {item["name"] for item in csv.DictReader(stream)}
+            names = {item["name"] for item in csv.DictReader(stream) if not item["name"].startswith(("watcher_", "chrome_chat_", "chrome_orchestrator_", "background_browser_"))}
         self.assertEqual(set(TOOL_ANNOTATIONS), names)
-        self.assertEqual(len(names), 143)
+        self.assertEqual(len(names), 97)
         for name, policy in TOOL_ANNOTATIONS.items():
             with self.subTest(name=name):
                 self.assertEqual(set(policy), set(FIELDS))
@@ -51,7 +50,7 @@ class ToolAnnotationTrustTests(TestCase):
     def test_registered_tools_publish_complete_annotations_and_keep_audit_context(self):
         from mac_control.tool_annotation_policy import TOOL_ANNOTATIONS
         tools = registered_tools()
-        self.assertEqual(len(tools), 143)
+        self.assertEqual(len(tools), 97)
         for tool in tools:
             with self.subTest(tool=tool.name):
                 data = tool.annotations.model_dump(exclude_none=True)
@@ -93,8 +92,8 @@ class ToolAnnotationTrustTests(TestCase):
                 with self.subTest(file=str(path.relative_to(ROOT)), line=node.lineno):
                     self.assertTrue(set(FIELDS).issubset(keys), f"Missing static flags: {set(FIELDS)-keys}")
                 found += 1
-        self.assertGreaterEqual(found, 133)
-        self.assertEqual(len(TOOL_ANNOTATIONS), 143)
+        self.assertGreaterEqual(found, 87)
+        self.assertEqual(len(TOOL_ANNOTATIONS), 97)
 
 
 def test_published_release_manifest_contains_strict_tool_policy():

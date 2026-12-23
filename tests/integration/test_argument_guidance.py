@@ -11,7 +11,7 @@ class ArgumentGuidanceTests(unittest.TestCase):
         from mac_control.legacy_adapter import inspect_existing_handlers
         from mac_control.dev_enabled_operations import guided_handler
         entries = inspect_existing_handlers()
-        self.assertEqual(len(entries), 112)
+        self.assertEqual(len(entries), 73)
         for name, entry in entries.items():
             with self.subTest(name=name):
                 wrapped = guided_handler(name, entry.handler)
@@ -81,8 +81,6 @@ class ArgumentGuidanceTests(unittest.TestCase):
             ("fs_search", "Search text must be 1–160 characters", "project_roots"),
             ("git_stage", "Supply 1–20 explicit paths", "git_status"),
             ("ssh_profile_register", "Invalid SSH host parameters", "ssh_profile_inventory"),
-            ("watcher_submit_report", "Expected JSON payload", "watcher_guide"),
-            ("chrome_chat_send", "Task archived; restore it before sending", "chrome_chat_ui_status"),
             ("mcp_bridge_call", "Arguments too large", "mcp_targets"),
             ("package_install", "Invalid formula", "package_capabilities"),
             ("project_task", "Invalid command", "project_roots"),

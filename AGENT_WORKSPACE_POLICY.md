@@ -8,11 +8,11 @@ instructions reliably.
 
 ## Working directory — mandatory default
 
-Mac Control MCP Server has one dedicated agent work area:
+Mac Control Dot has one dedicated agent work area:
 
 `~/AgentWorkspace` (configurable with `maccontrol workspace set`)
 
-The installer creates these directories independently of `~/MacControlMCP`.
+The installer creates these directories independently of `~/MacControlDot`.
 The development preview defaults to `~/AgentWorkspace-Dev`:
 
 | Subdirectory | Use |
@@ -88,12 +88,11 @@ backups and request the owner's explicit migration approval.
 ## Other services
 
 Mac Control application configuration, release archives, secrets and runtime
-socket data live under the Mac Control MCP Server application data root outside workspace,
+socket data live under the Mac Control Dot application data root outside workspace,
 because they are **software installation state**, not agent-generated project
-content. ChatBridge owns its own service installation and browser profiles.
 
 The private Stable installation has separate owner-specific settings; this
-policy is wired into the **new Mac Control MCP Server release**, not retroactively into
+policy is wired into the **new Mac Control Dot release**, not retroactively into
 running Stable or installed DEV.
 
 ## Independent user-data lifecycle

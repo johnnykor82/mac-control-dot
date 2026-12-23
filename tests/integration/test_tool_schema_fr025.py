@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from jsonschema import Draft202012Validator
 
-from mac_control import background_browser_ops, background_native_ops
+from mac_control import background_native_ops
 from scripts.dev_mcp_server import make_server
 
 
@@ -13,12 +13,12 @@ class AllToolSchemaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         async def collect():
-            with patch.object(background_browser_ops, "enabled", return_value=True),                  patch.object(background_native_ops, "enabled", return_value=True):
+            with patch.object(background_native_ops, "enabled", return_value=True):
                 return await make_server(include_mutations=True).list_tools()
         cls.tools = asyncio.run(collect())
 
     def test_all_142_schemas_are_well_formed_and_named(self):
-        self.assertEqual(len(self.tools), 142)
+        self.assertEqual(len(self.tools), 96)
         for tool in self.tools:
             with self.subTest(tool=tool.name):
                 Draft202012Validator.check_schema(tool.parameters)

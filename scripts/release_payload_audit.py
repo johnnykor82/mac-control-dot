@@ -50,7 +50,7 @@ def _mode(root: Path, name: str) -> int:
 
 def _prefix(tagged_prefix: str | None) -> str | None:
     if tagged_prefix is not None and not re.fullmatch(
-        r"mac-control-mcp-server-v0\.1\.0-beta\.\d+", tagged_prefix
+        r"mac-control-dot-v0\.1\.0-beta\.\d+", tagged_prefix
     ):
         raise ValueError("Invalid release archive root prefix")
     return tagged_prefix

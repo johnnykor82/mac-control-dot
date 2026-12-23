@@ -10,10 +10,10 @@ class MclogMigrationTests(unittest.TestCase):
     def test_no_approval_preserves_legacy_and_explains_resolution(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            root = home / "MacControlMCP"
+            root = home / "MacControlDot"
             (root / "bin").mkdir(parents=True)
             (root / "current/bin").mkdir(parents=True)
-            previous = home / ".local/bin/mclog"
+            previous = home / ".local/bin/mclog-dot"
             previous.parent.mkdir(parents=True)
             previous.write_text("#!/bin/sh\necho OLD\n")
             status = cli.resolve_mclog_conflict(root, home=home, approved=False)
@@ -23,15 +23,15 @@ class MclogMigrationTests(unittest.TestCase):
     def test_approved_migration_keeps_old_executable_under_distinct_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            root = home / "MacControlMCP"
+            root = home / "MacControlDot"
             (root / "bin").mkdir(parents=True)
             (root / "current/bin").mkdir(parents=True)
-            previous = home / ".local/bin/mclog"
+            previous = home / ".local/bin/mclog-dot"
             previous.parent.mkdir(parents=True)
             previous.write_text("#!/bin/sh\necho OLD\n")
             result = cli.resolve_mclog_conflict(root, home=home, approved=True)
             self.assertEqual(result["status"], "migrated")
-            self.assertEqual((home / ".local/bin/mclog-legacy").read_text(),
+            self.assertEqual((home / ".local/bin/mclog-dot-legacy").read_text(),
                              "#!/bin/sh\necho OLD\n")
             self.assertEqual(previous.read_text(), cli.wrapper(root.resolve(), "mclog"))
 

@@ -189,7 +189,7 @@ class NetworkGuidanceTests(unittest.TestCase):
                 outcome = setup_network.enable_funnel(Path("/example"),
                                                       input_fn=lambda _: "PUBLISH")
         command.assert_called_once_with(
-            ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "funnel", "--bg", "3201"], timeout=50)
+            ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "funnel", "--bg", "3211"], timeout=50)
         self.assertFalse(outcome["external_connectivity_verified"])
         self.assertFalse(outcome["github_oauth_login_verified"])
 

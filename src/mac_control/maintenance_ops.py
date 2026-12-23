@@ -234,7 +234,7 @@ def _service_helper():
 
 def _owned_service(root: Path | None = None) -> tuple[Path, dict]:
     root = root or DATA_ROOT.parent
-    if DATA_ROOT != root / 'data' or not (root / '.mac-control-installer-owned').is_file():
+    if DATA_ROOT != root / 'data' or not (root / '.mac-control-dot-installer-owned').is_file():
         raise FileNotFoundError('No owned installation for this data root')
     service = _service_helper()
     _, plist, expected = service._layout(root, None)
@@ -490,15 +490,14 @@ def register(mcp) -> None:
         return self_update.status(DATA_ROOT.parent)
 
     @mutation
-    def self_update_start(with_chatbridge: bool = False) -> dict:
+    def self_update_start() -> dict:
         """Schedule verified release update with an independent rollback watchdog.
 
         Uses the installed owner's current Mac Control release only. The
-        watchdog survives this MCP session's restart. ChatBridge updates
-        require an explicit true argument; default preserves ChatBridge.
+        watchdog survives this MCP session's restart.
         """
         from . import self_update
-        return self_update.start(DATA_ROOT.parent, RELEASE_ROOT, with_chatbridge)
+        return self_update.start(DATA_ROOT.parent, RELEASE_ROOT)
 
     @mutation
     def restart_server() -> dict:

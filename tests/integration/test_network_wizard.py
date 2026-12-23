@@ -31,7 +31,7 @@ def preflight(*, ips=None, external='8.8.8.8'):
 def publication(host='mac.tailnet.ts.net'):
     target = host + ':443'
     return {'TCP': {'443': {'HTTPS': True}},
-            'Web': {target: {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:3201'}}}},
+            'Web': {target: {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:3211'}}}},
             'AllowFunnel': {target: True}}
 
 
@@ -67,8 +67,8 @@ class NetworkWizardTests(unittest.TestCase):
         self.assertFalse(result['external_connectivity_verified'])
         self.assertIn('не доказывает', output)
         self.assertIn('TCP 443', output)
-        self.assertIn('127.0.0.1:3201', output)
-        self.assertIn('Не пробрасывайте TCP 3201', output)
+        self.assertIn('127.0.0.1:3211', output)
+        self.assertIn('Не пробрасывайте TCP 3211', output)
         self.assertIn('сертификат', output)
         for path in ('/mcp', '/.well-known/', '/auth/callback'):
             self.assertIn(path, output)
@@ -141,7 +141,7 @@ class NetworkWizardTests(unittest.TestCase):
         with patch.object(setup_network, 'inspect', return_value=preflight()):
             result, output, prompts = self.invoke([
                 'maybe', 'yes', 'http://control.example.com',
-                'https://control.example.com:3201', 'https://8.8.8.8',
+                'https://control.example.com:3211', 'https://8.8.8.8',
                 'https://control.example.com',
             ])
         self.assertEqual(len(prompts), 6)
@@ -170,7 +170,7 @@ class NetworkWizardTests(unittest.TestCase):
     def test_publication_state_rejects_conflicting_or_unreadable_configuration(self):
         examples = [
             'not json',
-            json.dumps({'TCP': {'3201': {'TCPForward': '127.0.0.1:3201'}}}),
+            json.dumps({'TCP': {'3211': {'TCPForward': '127.0.0.1:3211'}}}),
             json.dumps({**publication(), 'Foreground': {'session': publication()}}),
             json.dumps({**publication(), 'Web': {'other.ts.net:443': {}}}),
         ]
@@ -239,7 +239,7 @@ class NetworkWizardTests(unittest.TestCase):
              patch('sys.stdout', new_callable=io.StringIO):
             result = setup_network.enable_funnel(ROOT, input_fn=lambda _: 'PUBLISH')
         self.assertEqual(result['status'], 'funnel_command_succeeded')
-        self.assertEqual(run.call_args_list[4].args[0], [CLI, 'funnel', '--bg', '3201'])
+        self.assertEqual(run.call_args_list[4].args[0], [CLI, 'funnel', '--bg', '3211'])
         self.assertEqual(len(run.call_args_list), 7)
 
     def test_enable_does_not_claim_success_when_postcheck_fails(self):
@@ -476,7 +476,7 @@ class FunnelLifecycleGuardTests(unittest.TestCase):
                      patch.object(setup_network, 'tailscale_cli', return_value=CLI), \
                      patch.object(setup_network, 'publication_state', return_value={'status': status}), \
                      patch.object(setup_network, 'run', side_effect=AssertionError('No mutation')):
-                    with self.assertRaisesRegex(RuntimeError, '3201.*вручную|вручную.*3201') as error:
+                    with self.assertRaisesRegex(RuntimeError, '3211.*вручную|вручную.*3211') as error:
                         setup_network.assert_public_route_safe_for_uninstall(root)
                     self.assertIn('mac.tailnet.ts.net', str(error.exception))
                     self.assertIn('funnel status --json', str(error.exception))
@@ -515,7 +515,7 @@ class FunnelLifecycleGuardTests(unittest.TestCase):
                 result = setup_network.assert_public_route_safe_for_uninstall(
                     root, known_remote_service=True, input_fn=lambda _: 'DISABLED')
             self.assertEqual(result['status'], 'owner_confirmed_proxy_disabled')
-            self.assertIn('3201', output.getvalue())
+            self.assertIn('3211', output.getvalue())
             self.assertIn('443', output.getvalue())
 
     def test_direct_proxy_refusal_or_noninteractive_terminal_blocks_uninstall(self):

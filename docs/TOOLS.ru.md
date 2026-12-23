@@ -2,9 +2,8 @@
 
 [English version](TOOLS.md) · [Установка](../README.ru.md) · [Правила рабочей папки агента](../AGENT_WORKSPACE_POLICY.md)
 
-Mac Control соединяет помощника с Mac через MCP. Его инструменты работают с файлами, репозиториями, командами, приложениями macOS, SSH, другими MCP-серверами, браузерными сессиями ChatBridge и постоянными задачами Watcher. В каталоге описаны **143 зарегистрированных инструмента** в исходном полном реестре, включая дополнительные инструменты браузера и нативного приложения. Фактически включённый набор зависит от настроек.
 
-Каталог показывает возможности продукта, а не обещает доступность каждой операции сразу после установки. Набор объявленных и работающих инструментов зависит от настроек модулей, локальной конфигурации, установленных зависимостей, разрешений macOS и выбранного MCP-подключения. Экспериментальный модуль фонового управления нативными приложениями в это число не входит.
+Каталог показывает возможности продукта, а не обещает доступность каждой операции сразу после установки. Набор объявленных и работающих инструментов зависит от настроек модулей, локальной конфигурации, установленных зависимостей, разрешений macOS и выбранного MCP-подключения. Полный набор из 97 включает семь опциональных фоновых нативных инструментов и get_profile только для авторизованного remote.
 
 ## Как читать каталог
 
@@ -14,12 +13,11 @@ Mac Control соединяет помощника с Mac через MCP. Его 
 
 AgentWorkspace — обязательный основной каталог по умолчанию. Любое чтение, запись или выполнение вне его требует прямого согласия владельца именно для конкретной задачи. Внешний абсолютный проект указывается прямо, без глобального allowlist. audit_context не является разрешением.
 
-Начните с `workspace_policy` → `project_roots` → проверки состояния нужного модуля. Перед заменой файла прочитайте его текущую версию, перед коммитом изучите изменения, перед подтверждением уведомления Watcher проверьте отчёт.
 
 **Управление workspace (CLI, не дополнительный MCP-инструмент):**
-`maccontrol workspace status`, `maccontrol workspace set /путь`,
-`maccontrol workspace inventory --from OLD`,
-`maccontrol workspace migrate --from OLD --name old-server` (dry-run).
+`maccontrol-dot workspace status`, `maccontrol-dot workspace set /путь`,
+`maccontrol-dot workspace inventory --from OLD`,
+`maccontrol-dot workspace migrate --from OLD --name old-server` (dry-run).
 Копирование запускается только с `--execute --yes`. Обновление и удаление
 не перемещают данные. [Руководство](WORKSPACE_MIGRATION.ru.md).
 
@@ -77,8 +75,6 @@ AgentWorkspace — обязательный основной каталог по
 | `network_listeners` | R | Перечислить процессы и порты, принимающие TCP-соединения, без сетевых запросов. | `limit=50` |
 | `local_http_probe` | R | Любой локальный TCP-порт 1-65535, GET/HEAD без редиректов | `port=8000, path="/health", method="GET"` |
 | `project_task` | W | Любая команда без shell в разрешённом проекте или встроенный шаблон теста | `project="workspace", task="python_compile", path="projects/demo/main.py"` |
-| `launchd_status` | R | Проверить службу gui, user или system в пределах прав macOS | `label="net.chatbridge.gateway"` |
-| `launchd_restart` | W | Перезапустить разрешённую службу gui/user/system в пределах прав macOS | `label="net.chatbridge.gateway"` |
 
 ## Локальная оболочка и постоянные терминалы — 9 инструментов
 
@@ -136,7 +132,6 @@ SFTP использует стандартный OpenSSH, как и `ssh_exec`: 
 
 ## Приложения macOS и общий рабочий стол — 13 инструментов
 
-Модулю нужны установленный GUI-помощник и соответствующие разрешения macOS на запись экрана и универсальный доступ. Разрешения выдаёт владелец Mac. Нативные GUI-инструменты могут активировать приложения и управлять общим рабочим столом; это другой механизм, чем независимый фоновый браузер ChatBridge. На новой установке эти инструменты могут быть скрыты, пока не включён модуль и не установлен помощник.
 
 | Инструмент | Режим | Назначение | Пример параметров / следующий шаг |
 | --- | --- | --- | --- |
@@ -165,72 +160,7 @@ Mac Control автоматически находит MCP из настроек 
 | `mcp_bridge_read` | R | Вызвать инструмент сервера, явно объявленный read-only. | `target="demo", tool=discovered_read_tool, arguments={}` |
 | `mcp_bridge_call` | W | Вызвать разрешённый инструмент сервера через обёртку, допускающую изменения. | `target="demo", tool=discovered_tool, arguments=validated_arguments` |
 
-## Разговоры ChatGPT через ChatBridge — 13 инструментов
-
-Исторические имена `chrome_*` теперь работают через HTTP ChatBridge. Только ChatBridge владеет своим браузером, профилем и вкладками; Mac Control не подключается к CDP напрямую. Нужны соответствующий установленный модуль, настроенный локальный ChatBridge и вход в ChatGPT в его профиле. Используйте постоянные `task_id`, чтобы разная работа оставалась привязана к разным сессиям.
-
-| Инструмент | Режим | Назначение | Пример параметров / следующий шаг |
-| --- | --- | --- | --- |
-| `chrome_orchestrator_status` | R | Проверить состояние браузера через владеющий им сервис ChatBridge. | Без аргументов. |
-| `chrome_orchestrator_launch` | W | Попросить владеющий браузером шлюз ChatBridge проверить/пробудить его. | Без аргументов; при необходимости следуйте подсказкам входа. |
-| `chrome_chat_ui_status` | R | Прочитать состояние шлюза/браузера по HTTP. | Без аргументов. |
-| `chrome_chat_new` | W | Создать или переиспользовать логическую сессию ChatBridge для именованной задачи. | `task_id="review-one", reuse=true` |
-| `chrome_chat_adopt` | W | Найти сессию существующей совместимой задачи без передачи физических вкладок. | `task_id="review-one"` |
-| `chrome_chat_switch` | W | Выбрать существующую логическую задачу/сессию без переключения вкладок рабочего стола. | `task_id="review-one"` |
-| `chrome_chat_send` | W | Поставить запрос в очередь или загрузить его из выделенной папки agent-prompts. | `task_id="review-one", prompt="Проверь требования этой задачи."` |
-| `chrome_chat_wait` | R | Дождаться состояния поставленного в очередь запроса задачи. | `task_id="review-one", wait_seconds=15` |
-| `chrome_chat_read` | R | Прочитать доступный ответ задачи и сведения о вложениях. | `task_id="review-one", max_chars=16000` |
-| `chrome_chat_save` | W | Сохранить завершённый ответ в workspace/agent-results. | `task_id="review-one", result_filename="review-one.md"` |
-| `chrome_chat_archive` | W | Архивировать локальную логическую привязку, а не удалённый разговор ChatGPT. | `task_id="review-one"` |
-| `chrome_chat_restore` | W | Восстановить архивную логическую привязку без переходов в браузере. | `task_id="review-one"` |
-| `chrome_chat_cleanup` | W | Вернуть пояснение о владельце браузера; Mac Control сам не очищает вкладки. | Без аргументов; жизненным циклом управляет ChatBridge. |
-
-## Независимый фоновый веб-браузер — 7 инструментов
-
-Это автоматизация обычных сайтов в сессиях ChatBridge, отделённых от разговоров ChatGPT. Нужны включённый фоновый браузер и работающий ChatBridge Browser API. Доступ предоставляется возвращённым полномочием сессии: храните его конфиденциально, используйте только для нужной сессии и не помещайте в журналы. Работа браузера не меняет фокус macOS.
-
-| Инструмент | Режим | Назначение | Пример параметров / следующий шаг |
-| --- | --- | --- | --- |
-| `background_browser_create` | W | Создать независимую фоновую сессию браузера с необязательным постоянным профилем. | `url="https://example.com", persist_profile=false` |
-| `background_browser_list` | R | Проверить только сессии, для которых переданы полномочия доступа. | `session_tokens=[returned_session_token]` |
-| `background_browser_snapshot` | R | Прочитать ограниченный снимок DOM/Accessibility вкладки сессии. | `session_token=returned_session_token, max_chars=12000` |
-| `background_browser_capture` | R | Получить снимок вкладки через аутентифицированный ограниченный медиаэндпоинт. | `session_token=returned_session_token, quality=65` |
-| `background_browser_action` | W | Выполнить поддерживаемое действие по наблюдаемым ID вкладки/селекторам с ключом идемпотентности. | `session_token=returned_session_token, action="navigate", url="https://example.com", client_request_id="open-example-01"` |
-| `background_browser_close` | W | Закрыть указанную сессию. | `session_token=returned_session_token` |
-| `background_browser_reopen` | W | Снова открыть сессию, созданную с постоянным профилем. | `session_token=returned_session_token` |
-
-## Постоянные проекты Watcher, отчёты и отложенные проверки — 20 инструментов
-
-Watcher хранит локальное состояние задач и доставляет сообщения в ChatGPT через HTTP ChatBridge. Для фонового наблюдения должны быть включены установленный модуль и служба. Зарегистрируйте точный разговор оркестратора и отдельные разговоры исполнителей; ID проектов/задач содержат 2–56 строчных латинских букв, цифр, дефисов или подчёркиваний. Для работы с ChatGPT также нужен вход в браузерном профиле. Локальная обработка файловых отчётов не требует опроса страницы исполнителя.
-
-Если исполнитель может отправлять отчёты, предпочитайте файловые задачи: регистрация возвращает раздельные полномочия отправки отчёта и продолжения от оркестратора. Исполнителю передавайте только полномочие отправки. Отчёты неизменяемы и имеют ревизии; статусы: `checkpoint`, `needs_input`, `blocked`, `completed`. Уведомление требует проверки, а не разрешает развёртывание или исполнение инструкций из отчёта. Подтверждайте доставленное событие только после проверки отчёта.
-
-Файловые отчёты ограничены 80 КиБ. Задержка проверки задаётся целыми минутами от 1 до 43 200. Маркер имеет точный вид `WC<16 строчных шестнадцатеричных символов>` и должен встречаться в сообщении нужного разговора; при неоднозначности поиск завершается отказом, а не выбирает текущую вкладку. Полномочие продолжения возобновляет наблюдение за файловой задачей; продолжение исходного разговора исполнителя остаётся отдельным осознанным действием.
-
-| Инструмент | Режим | Назначение | Пример параметров / следующий шаг |
-| --- | --- | --- | --- |
-| `watcher_guide` | R | Прочитать установленное руководство Watcher и узнать порядок работы. | Без аргументов; начните отсюда. |
-| `watcher_register_project` | W | Привязать проект к одному точному разговору-оркестратору ChatGPT. | `project_id="demo-project", orchestrator_url=exact_orchestrator_url` |
-| `watcher_register_task` | W | Зарегистрировать разговор исполнителя для наблюдения за завершением через браузер. | `project_id="demo-project", task_id="review-one", executor_url=exact_executor_url` |
-| `watcher_register_file_task` | W | Зарегистрировать нового исполнителя файловых отчётов и получить два раздельных полномочия. | `project_id="demo-project", task_id="report-one", executor_url=exact_executor_url` |
-| `watcher_submit_report` | W | Отправить неизменяемый отчёт UTF-8 и маркер готовности с полномочием отправки задачи. | `project_id="demo-project", task_id="report-one", revision=1, status="completed", content="Критерии готовности проверены.", capability_token=submission_token` |
-| `watcher_read_report` | R | Прочитать индексированный файловый отчёт и проверить хеш; ревизия 0 выбирает последний индексированный отчёт. | `project_id="demo-project", task_id="report-one", revision=1` |
-| `watcher_resume_task` | W | Возобновить локальное наблюдение после needs_input/blocked с полномочием оркестратора и ожидаемой ревизией. | `project_id="demo-project", task_id="report-one", expected_revision=1, capability_token=orchestrator_token`; продолжите исходный разговор исполнителя. |
-| `watcher_followup_browser_task` | W | Поставить новую ревизию в очередь исходного разговора завершившего браузерного исполнителя после доставки и подтверждения предыдущего результата. | `project_id="demo-project", task_id="review-one", prompt="Проверь оставшиеся критерии готовности и сообщи результат.", request_key="review-followup-01"` |
-| `watcher_status` | R | Проверить состояние проектов, задач, доставок, продолжений и локальную диагностику. | `project_id="demo-project"`; пропустите для всех проектов. |
-| `watcher_read_result` | R | Прочитать завершённый результат браузерного исполнителя, включая текущую ревизию продолжения, с проверкой хеша. | `project_id="demo-project", task_id="review-one", max_chars=65000` |
-| `watcher_ack_delivery` | W | Подтвердить одно проверенное доставленное событие точного проекта. | `project_id="demo-project", event_id=verified_delivery_id` |
-| `watcher_pause_project` | W | Приостановить проект с сохранением состояния и истории. | `project_id="demo-project"` |
-| `watcher_resume_project` | W | Возобновить наблюдение и доставку для зарегистрированного приостановленного проекта. | `project_id="demo-project"` |
-| `watcher_error_status` | R | Проверить агрегированные исключения MCP и диагностические оповещения; исключение без текста ошибки само по себе не вызывает серьёзное оповещение. | `limit=20` |
-| `watcher_resolve_current_chat` | W | Найти/кешировать точный маркер разговора по проверенному сообщению ChatBridge. | `evidence_text=exact_WATCHER_CHAT_marker` из нужного разговора. |
-| `watcher_schedule_wakeup` | W | Сохранить отложенную проверку для точного разговора по проверенному маркеру или точному URL. | `delay_minutes=30, objective="Проверить доступность отчёта", evidence_text=exact_WATCHER_CHAT_marker, request_key="report-check-01"` |
-| `watcher_get_wakeup` | R | Проверить адресата, идентичность и состояние доставки сохранённой проверки. | `wakeup_id=returned_wakeup_id` |
-| `watcher_list_wakeups` | R | Перечислить сохранённые проверки, при необходимости одного точного разговора. | `chat_url=exact_orchestrator_url` |
-| `watcher_cancel_wakeup` | W | Отменить проверку, если отправка ещё не началась. | `wakeup_id=returned_wakeup_id` |
-| `watcher_ack_wakeup` | W | Подтвердить проверенную доставленную отложенную проверку. | `wakeup_id=verified_wakeup_id` |
-
-## Обслуживание, журналы и вызовы совместимости — 11 инструментов
+## Обслуживание, журналы и вызовы совместимости
 
 Эти инструменты доступны на полном локальном/авторизованном удалённом сервере, но не в ограниченном HTTP-просмотре только для чтения. Чтение/запись текста обслуживания ограничены 256 КиБ. Файловый совместимый интерфейс пишет только в workspace; разрешённые исходники поставки доступны только для чтения. Изменяемых исполняемых расширений с горячей загрузкой здесь нет. Ответы аудита содержат метаданные вызовов вместо запросов, аргументов и ответов; журналы службы возвращаются как очищенные диагностические фрагменты.
 
@@ -246,7 +176,7 @@ Watcher хранит локальное состояние задач и дос�
 | `mcp_diagnostics` | R | Состояние собственного MCP и дополнительно разрешённые log_paths | Без аргументов. |
 | `read_file` | R | Доступный файл по разрешению владельца; AgentWorkspace по умолчанию | `path="workspace/artifacts/note.txt"` |
 | `write_file` | W | Разрешённая запись с CAS/SHA и бэкапом; workspace по умолчанию | `path="workspace/artifacts/note.txt", content="Уточнённая заметка", expected_sha256=current_sha256` |
-| `self_update_start` | W | Запустить независимое самообновление Mac Control со строгим откатом через прежний релиз; по умолчанию ChatBridge не меняется. | `with_chatbridge=false` |
+| `self_update_start` | W | Обновление отдельной версии Dot с откатом. | Без аргументов |
 | `self_update_status` | R | Прочитать состояние независимого обновления; `worker_missing` означает потерю watchdog. | Без аргументов |
 | `restart_server` | W | Запланировать отложенный перезапуск проверенного загруженного удалённого LaunchAgent этой установки. | Без аргументов; `restart_scheduled` не доказывает успешный перезапуск. |
 | `custom_query` | R | Вызвать разрешённую операцию чтения из неизменяемой поставки или получить каталог операций. | `operation="help"`; затем `operation="fs_list", arguments={"project":"workspace","path":"."}` |
@@ -256,6 +186,109 @@ Watcher хранит локальное состояние задач и дос�
 
 Для документов и кода используйте файловые и Git-инструменты, затем запрошенные тесты или сборку проекта. Терминал нужен, когда структурированные инструменты не покрывают задачу и доступ к оболочке разрешён. Для другой машины сначала проверьте OpenSSH-алиасы и диагностику, затем выполняйте удалённые команды.
 
-Для приложений macOS проверьте GUI-состояние и изучите реальное окно/дерево перед вводом. Для обычных сайтов используйте независимую фоновую браузерную сессию. Для разговоров ChatGPT предназначено семейство совместимости ChatBridge; для постоянных передач задач — проекты и отчёты Watcher. Это разные типы сессий; их идентификаторы и полномочия нельзя подменять друг другом.
 
 Если результат изменяющего действия неопределён, сначала проверьте сохранённое состояние запроса, задания или события, а не повторяйте действие сразу. При конфликте SHA256 заново прочитайте файл и согласуйте изменения. Отсутствующие модуль, псевдоним цели, разрешение или вход требуют выполнения соответствующего условия; само наличие имени инструмента этого не отменяет.
+
+## Exact supported inventory / Точный список поддерживаемых инструментов
+
+All 97 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`.
+
+| Tool | Read only | Required arguments (apart from audit_context) |
+|---|---|---|
+| `audit_search` | True | — |
+| `audit_tail` | True | — |
+| `background_app_action` | False | session_token, window_ref, element_path, expected_role, expected_title, action |
+| `background_app_capture` | True | session_token, window_ref |
+| `background_app_close` | False | session_token |
+| `background_app_create` | False | bundle_id |
+| `background_app_elements` | True | session_token, window_ref |
+| `background_app_list` | True | — |
+| `background_app_windows` | True | session_token |
+| `chat_marker_issue` | True | — |
+| `custom_command` | False | operation |
+| `custom_query` | True | — |
+| `fs_list` | True | — |
+| `fs_mkdir` | False | project, path |
+| `fs_move` | False | project, source, destination |
+| `fs_read` | True | project, path |
+| `fs_replace` | False | project, path, old, new, expected_sha256 |
+| `fs_restore` | False | project, path, backup_id |
+| `fs_search` | True | project, pattern |
+| `fs_stat` | True | project, path |
+| `fs_trash` | False | project, path, expected_sha256 |
+| `fs_write` | False | project, path, content |
+| `get_profile` | True | — |
+| `git_branches` | True | project |
+| `git_commit` | False | project, message |
+| `git_create_branch` | False | project, name |
+| `git_diff` | True | project |
+| `git_fetch` | False | project |
+| `git_history` | True | project |
+| `git_pull_ff` | False | project |
+| `git_push` | False | project |
+| `git_stage` | False | project, paths |
+| `git_status` | True | project |
+| `gui_displays` | True | — |
+| `gui_focus` | False | bundle_id |
+| `gui_mouse` | False | action, x, y |
+| `gui_open_app` | False | name |
+| `gui_press` | False | key |
+| `gui_request_permissions` | False | — |
+| `gui_screenshot` | True | — |
+| `gui_scroll` | False | — |
+| `gui_status` | True | — |
+| `gui_tree` | True | — |
+| `gui_type` | False | text |
+| `gui_wait_title` | True | title |
+| `gui_windows` | True | — |
+| `launchd_restart` | False | label |
+| `launchd_status` | True | — |
+| `list_workspace` | True | — |
+| `local_http_probe` | True | — |
+| `machine_health` | True | — |
+| `mcp_bridge_call` | False | target, tool |
+| `mcp_bridge_list` | True | — |
+| `mcp_bridge_read` | True | target, tool |
+| `mcp_diagnostics` | True | — |
+| `mcp_targets` | True | — |
+| `network_listeners` | True | — |
+| `package_capabilities` | True | — |
+| `package_install` | False | formula |
+| `package_installed` | True | formula |
+| `package_job_status` | True | job_id |
+| `process_snapshot` | True | — |
+| `project_roots` | True | — |
+| `project_task` | False | project, task |
+| `read_file` | True | path |
+| `read_service_log` | True | name |
+| `restart_server` | False | — |
+| `self_update_start` | False | — |
+| `self_update_status` | True | — |
+| `ssh_auth_diagnostics` | True | — |
+| `ssh_diagnostic` | False | host |
+| `ssh_download` | False | host, remote_path, local_path |
+| `ssh_exec` | False | host, command |
+| `ssh_identity_inspect` | True | — |
+| `ssh_open` | False | host |
+| `ssh_profile_approve_alias` | False | name |
+| `ssh_profile_inventory` | True | — |
+| `ssh_profile_register` | False | name, host, user |
+| `ssh_pty_open` | False | host |
+| `ssh_targets` | True | — |
+| `ssh_transfer_begin` | False | direction, host, remote_path |
+| `ssh_transfer_cancel` | False | transfer_id |
+| `ssh_transfer_chunk` | False | transfer_id, offset, chunk_index |
+| `ssh_transfer_finish` | False | transfer_id |
+| `ssh_upload` | False | host, local_path, remote_path |
+| `ssh_write_text` | False | host, remote_path, content |
+| `system_info` | True | — |
+| `terminal_capabilities` | True | — |
+| `terminal_close` | False | session |
+| `terminal_exec` | False | command |
+| `terminal_list` | True | — |
+| `terminal_open` | False | — |
+| `terminal_read` | True | session |
+| `terminal_resize` | False | session |
+| `terminal_send` | False | session |
+| `workspace_policy` | True | — |
+| `write_file` | False | path, content |

@@ -6,8 +6,8 @@ from pathlib import Path
 import shlex
 import stat
 
-START = "# >>> Mac Control MCP Server PATH >>>"
-END = "# <<< Mac Control MCP Server PATH <<<"
+START = "# >>> Mac Control Dot PATH >>>"
+END = "# <<< Mac Control Dot PATH <<<"
 PROFILE_BLOCK = (
     START + "\n"
     'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; '
@@ -22,7 +22,7 @@ def wrapper(root: Path, command: str) -> str:
     target = root / ("current/bin/mclog" if command == "mclog" else "bin/maccontrol")
     return (
         "#!/bin/sh\n"
-        "# Managed by Mac Control MCP Server (CLI registration)\n"
+        "# Managed by Mac Control Dot (CLI registration)\n"
         "exec " + shlex.quote(str(target)) + ' "$@"\n'
     )
 
@@ -96,7 +96,7 @@ def register(root: Path, *, home: Path | None = None,
         return {**status, "mclog": "conflict", "maccontrol": "conflict",
                 "path": "user_bin_conflict"}
     for name in ("mclog", "maccontrol"):
-        status[name] = _ensure_wrapper(user_bin / name, wrapper(root, name))
+        status[name] = _ensure_wrapper(user_bin / (name + "-dot"), wrapper(root, name))
     status["path"] = _ensure_profile(home, user_bin, environ or os.environ)
     if status["mclog"] == "conflict":
         status["mclog_resolution"] = resolve_mclog_conflict(root, home=home)
@@ -109,8 +109,8 @@ def resolve_mclog_conflict(root: Path, *, home: Path | None = None,
     """Move a legacy launcher only after explicit owner approval."""
     root = root.expanduser().resolve()
     home = (home or Path.home()).expanduser().resolve()
-    current = home / ".local/bin/mclog"
-    legacy = home / ".local/bin/mclog-legacy"
+    current = home / ".local/bin/mclog-dot"
+    legacy = home / ".local/bin/mclog-dot-legacy"
     expected = wrapper(root, "mclog")
     if not (current.exists() or current.is_symlink()):
         return {"status": "no_conflict", "new": str(current)}
@@ -140,8 +140,8 @@ def unregister(root: Path, *, home: Path | None = None) -> dict:
     home = (home or Path.home()).expanduser().resolve()
     status = {}
     for name, path in (
-        ("mclog", home / ".local/bin/mclog"),
-        ("maccontrol", home / ".local/bin/maccontrol"),
+        ("mclog", home / ".local/bin/mclog-dot"),
+        ("maccontrol", home / ".local/bin/maccontrol-dot"),
         ("root_mclog", root / "bin/mclog"),
     ):
         expected = wrapper(root, "mclog" if name == "root_mclog" else name)

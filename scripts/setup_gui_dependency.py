@@ -1,6 +1,6 @@
 """Install checksum-pinned universal native helpers without developer tools.
 
-Release archive contract: MacControlMCPServer.app/ plus gui_clipboard_paste.
+Release archive contract: MacControlDot.app/ plus gui_clipboard_paste.
 SHA256 is pinned in reviewed source; ad-hoc codesign verifies bundle integrity,
 not publisher identity, and does not imply Apple notarization.
 """
@@ -28,10 +28,10 @@ try:
 except ModuleNotFoundError:
     import build_mac_control_gui as gui
 
-RELEASE_URL = ('https://github.com/johnnykor82/mac-control-mcp-server/releases/download/'
-               'v0.1.0-beta.57/mac-control-native-v0.1.0-beta.57-universal.tar.gz')
-# Never download or accept an unpinned native executable.
-RELEASE_SHA256 = '35f8b056554f534f305ddb571ead2bdb916a6558086f12665a667eba1d599265'
+# New distribution only. A future release must pin the reviewed Dot archive.
+# Until then the existing SHA256-pinned local RC path is required.
+RELEASE_URL = 'https://github.com/johnnykor82/mac-control-dot/releases/download/v0.1.0-beta.1/mac-control-dot-native-v0.1.0-beta.1-universal.tar.gz'
+RELEASE_SHA256 = ''
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_EXPANDED = 96 * 1024 * 1024
 

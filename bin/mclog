@@ -1,5 +1,5 @@
 #!/bin/sh
-# Live read-only Mac Control MCP Server audit viewer, bundled with this release.
+# Live read-only Mac Control Dot audit viewer, bundled with this release.
 set -eu
 BIN=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 ROOT=$(CDPATH= cd -- "$BIN/.." && pwd -P)

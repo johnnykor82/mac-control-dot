@@ -17,6 +17,10 @@ class RestartError(RuntimeError):
 
 class InstallRemoteLifecycleTests(unittest.TestCase):
     def setUp(self):
+        # All service work is mocked and roots are disposable; emulate the platform guard only.
+        platform = patch("scripts.install_mac_control.sys.platform", "darwin")
+        platform.start()
+        self.addCleanup(platform.stop)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
@@ -32,15 +36,15 @@ class InstallRemoteLifecycleTests(unittest.TestCase):
         self.module = patch.object(installer, "_remote_service_module", return_value=self.service)
         # Remote lifecycle fixtures must not detect the owner's real Watcher
         # LaunchAgent; the synthetic root has no Watcher ownership marker.
-        self.watcher_exists = patch.object(installer, "_watcher_plist_exists", return_value=False)
-        self.exists.start(); self.module.start(); self.watcher_exists.start()
+        self.exists.start(); self.module.start()
         self.addCleanup(self.exists.stop); self.addCleanup(self.module.stop)
-        self.addCleanup(self.watcher_exists.stop)
 
     def release(self, name):
         path = self.root / "releases" / name
         (path / "bin").mkdir(parents=True)
         (path / "bin/mac-control-stdio-mcp.sh").write_text("test")
+        (path / "src/mac_control").mkdir(parents=True, exist_ok=True)
+        (path / "src/mac_control/dot_product.py").write_text("PRODUCT_ID = 'mac-control-dot'\n")
         return path
 
     def test_switch_restarts_only_the_verified_loaded_service(self):
@@ -234,7 +238,7 @@ class InstallRemoteLifecycleTests(unittest.TestCase):
                     self.fail("Lifecycle operation did not hold the common lock")
         with patch.object(installer, "smoke", side_effect=lambda target, data: assert_locked(self.root)):
             installer.rollback(self.root)
-        (self.root / ".mac-control-installer-owned").write_text("owned")
+        (self.root / ".mac-control-dot-installer-owned").write_text("owned")
         with patch.object(installer, "_uninstall_locked",
                           side_effect=lambda root: assert_locked(root) or {"status": "uninstalled"}):
             self.assertEqual(installer.uninstall(self.root)["status"], "uninstalled")

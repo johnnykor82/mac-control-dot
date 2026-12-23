@@ -29,7 +29,7 @@ struct GUIRuntimePaths {
             selected = arguments[index + 1]
         } else {
             let override = (environment["MAC_CONTROL_DATA_ROOT"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            selected = override.isEmpty ? home + "/MacControlMCP/data" : override
+            selected = override.isEmpty ? home + "/MacControlDot/data" : override
         }
         let expanded = (selected as NSString).expandingTildeInPath
         guard expanded.hasPrefix("/"), !expanded.utf8.contains(0) else {
@@ -361,8 +361,8 @@ func presentPermissionSettingsAssistant(_ permission: String) -> [String: Any] {
     alert.alertStyle = .informational
     alert.messageText = languageRU ? "Разрешите доступ Mac Control" : "Allow access for Mac Control"
     alert.informativeText = languageRU
-        ? "Для работы требуется разрешение «\(name)». Нажмите кнопку ниже, чтобы сразу открыть нужный раздел настроек macOS и включить Mac Control MCP Server."
-        : "Mac Control needs \(name). Open the correct macOS settings pane and enable Mac Control MCP Server."
+        ? "Для работы требуется разрешение «\(name)». Нажмите кнопку ниже, чтобы сразу открыть нужный раздел настроек macOS и включить Mac Control Dot."
+        : "Mac Control needs \(name). Open the correct macOS settings pane and enable Mac Control Dot."
     alert.addButton(withTitle: languageRU ? "Открыть настройки" : "Open Settings")
     alert.addButton(withTitle: languageRU ? "Позже" : "Later")
     let selection = alert.runModal()

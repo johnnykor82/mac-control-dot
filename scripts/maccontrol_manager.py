@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manage a single ~/MacControlMCP installation from GitHub verified releases."""
+"""Manage a single ~/MacControlDot installation from GitHub verified releases."""
 from __future__ import annotations
 import argparse
 from contextlib import closing
@@ -17,8 +17,8 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-DEFAULT_ROOT = Path.home() / "MacControlMCP"
-API = "https://api.github.com/repos/johnnykor82/mac-control-mcp-server/releases?per_page=50"
+DEFAULT_ROOT = Path.home() / "MacControlDot"
+API = "https://api.github.com/repos/johnnykor82/mac-control-dot/releases?per_page=50"
 TAG_RE = re.compile(r"v0\.1\.0-beta\.(\d+)\Z")
 MAX_DOWNLOAD = 16 * 1024 * 1024
 # The current installed release owns its source, not user data.
@@ -33,7 +33,7 @@ def _read_url(url: str, limit: int, *, api: bool = False) -> bytes:
     allowed = {"api.github.com"} if api else ASSET_HOSTS
     if parsed.scheme != "https" or parsed.hostname not in allowed:
         raise RuntimeError("Untrusted GitHub release URL")
-    request = urllib.request.Request(url, headers={"User-Agent": "MacControlMCP/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "MacControlDot/1.0"})
     try:
         with closing(urllib.request.urlopen(request, timeout=30)) as response:
             final = urlsplit(response.geturl())
@@ -64,7 +64,7 @@ def latest_beta():
         assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])
                   if isinstance(a, dict) and isinstance(a.get("name"), str)
                   and isinstance(a.get("browser_download_url"), str)}
-        name = "mac-control-mcp-server-" + tag + ".tar.gz"
+        name = "mac-control-dot-" + tag + ".tar.gz"
         if name in assets and "SHA256SUMS.txt" in assets:
             candidates.append((int(match.group(1)), tag, assets))
     if not candidates: raise RuntimeError("No complete published beta release")
@@ -72,7 +72,7 @@ def latest_beta():
     return tag, assets
 
 def verified_archive(tag, assets):
-    name = "mac-control-mcp-server-" + tag + ".tar.gz"
+    name = "mac-control-dot-" + tag + ".tar.gz"
     sums = _read_url(assets["SHA256SUMS.txt"], 65536).decode("ascii")
     hashes = []
     for line in sums.splitlines():
@@ -86,7 +86,7 @@ def verified_archive(tag, assets):
     return archive
 
 def unpack_release(archive, tag, destination):
-    prefix = "mac-control-mcp-server-" + tag
+    prefix = "mac-control-dot-" + tag
     total = 0
     count = 0
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
@@ -115,7 +115,7 @@ def unpack_release(archive, tag, destination):
                     shutil.copyfileobj(reader, output, 65536)
                 target.chmod(0o700 if member.mode & 0o111 else 0o600)
     source = destination / prefix
-    if not (source / "scripts/install_mac_control.py").is_file():
+    if not (source / "scripts/install_mac_control.py").is_file() or not (source / "src/mac_control/dot_product.py").is_file():
         raise RuntimeError("Archive lacks Mac Control installer")
     return source
 
@@ -124,16 +124,15 @@ def installed(root, action, *extra):
     if not script.is_file(): raise RuntimeError("Mac Control is not installed")
     return subprocess.call([sys.executable, str(script), "--root", str(root), action, *extra])
 
-def update(root, without_chatbridge=False, without_gui=False, install_tmux=False):
-    if not (root / ".mac-control-installer-owned").is_file():
+def update(root, without_gui=False, install_tmux=False):
+    if not (root / ".mac-control-dot-installer-owned").is_file():
         raise RuntimeError("Mac Control installation not found: " + str(root))
     tag, assets = latest_beta()
     print("GitHub release:", tag, flush=True)
     archive = verified_archive(tag, assets)
     with tempfile.TemporaryDirectory(prefix="maccontrol-verified-") as temp:
         source = unpack_release(archive, tag, Path(temp))
-        options = (["--without-chatbridge" if without_chatbridge else "--with-chatbridge"]
-                   + (["--without-gui"] if without_gui else [])
+        options = ((["--without-gui"] if without_gui else [])
                    + (["--install-tmux"] if install_tmux else []))
         return subprocess.call([sys.executable, str(source / "scripts/install_mac_control.py"),
                                 "--root", str(root), "--update", *options])
@@ -143,11 +142,6 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest="command", required=True)
     upd = commands.add_parser("update", help="Fetch latest verified GitHub beta release")
-    browser = upd.add_mutually_exclusive_group()
-    browser.add_argument("--without-chatbridge", action="store_true",
-                         help="Skip owner-managed ChatBridge refresh for this update")
-    browser.add_argument("--with-chatbridge", action="store_true",
-                         help="Explicitly provision or refresh managed ChatBridge (default)")
     upd.add_argument("--without-gui", action="store_true")
     upd.add_argument("--install-tmux", action="store_true",
                      help="Explicitly allow Homebrew installation of tmux when missing")
@@ -184,7 +178,7 @@ def main(argv=None):
     if args.command == "workspace":
         from mac_control.workspace_config import resolve, set_root
         data = root / "data"
-        if not (root / ".mac-control-installer-owned").is_file():
+        if not (root / ".mac-control-dot-installer-owned").is_file():
             raise RuntimeError("Mac Control installation not found")
         if args.workspace_action == "set":
             result = set_root(data,args.path,root)
@@ -203,8 +197,7 @@ def main(argv=None):
         print(json.dumps(collect(root), ensure_ascii=False, indent=2))
         return 0
     if args.command == "update":
-        return update(root, without_chatbridge=args.without_chatbridge,
-                      without_gui=args.without_gui, install_tmux=args.install_tmux)
+        return update(root, without_gui=args.without_gui, install_tmux=args.install_tmux)
     if args.command == "uninstall" and args.all:
         if root != DEFAULT_ROOT.resolve():
             raise RuntimeError("Full removal requires the standard installation root")

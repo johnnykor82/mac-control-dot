@@ -69,7 +69,7 @@ class RemoteServiceTests(unittest.TestCase):
         self.root.mkdir(mode=0o700)
         self.data = self.root / "data"
         self.data.mkdir(mode=0o700)
-        (self.root / ".mac-control-installer-owned").write_text("owned\n")
+        (self.root / ".mac-control-dot-installer-owned").write_text("owned\n")
         release = self.root / "releases/test-release"
         (release / "bin").mkdir(parents=True)
         launcher = release / "bin/mac-control-remote-mcp.sh"
@@ -106,7 +106,7 @@ class RemoteServiceTests(unittest.TestCase):
         config = plistlib.loads(self.plist.read_bytes())
         self.assertEqual(config["ProgramArguments"],
                          [str(self.root / "current/bin/mac-control-remote-mcp.sh")])
-        self.assertEqual(config["EnvironmentVariables"]["MAC_CONTROL_REMOTE_PORT"], "3201")
+        self.assertEqual(config["EnvironmentVariables"]["MAC_CONTROL_REMOTE_PORT"], "3211")
         self.assertTrue(config["RunAtLoad"])
         self.assertTrue(config["KeepAlive"])
         self.assertEqual(config["Umask"], 0o077)
@@ -331,7 +331,7 @@ class RemoteServiceTests(unittest.TestCase):
         self.ensure()
         self.launchd.loaded = False
         config = plistlib.loads(self.plist.read_bytes())
-        config["EnvironmentVariables"]["MAC_CONTROL_REMOTE_PORT"] = "3101"
+        config["EnvironmentVariables"]["MAC_CONTROL_REMOTE_PORT"] = "3111"
         self.plist.write_bytes(plistlib.dumps(config))
         self.launchd.calls.clear()
         with self.assertRaisesRegex(RuntimeError, "ownership"):
@@ -499,7 +499,7 @@ class EndpointHealthTests(unittest.TestCase):
     def test_metadata_401_is_not_healthy_authenticated_mcp(self):
         with patch.object(service.urllib.request, "build_opener") as build:
             build.return_value.open.side_effect = HTTPError(
-                "http://127.0.0.1:3201/.well-known/oauth-authorization-server", 401,
+                "http://127.0.0.1:3211/.well-known/oauth-authorization-server", 401,
                 "Unauthorized", {"WWW-Authenticate": "Bearer"}, io.BytesIO())
             self.assertFalse(service._endpoint_ready("https://mac.example.test"))
 
@@ -507,7 +507,7 @@ class EndpointHealthTests(unittest.TestCase):
         with patch.object(service.urllib.request, "build_opener") as build:
             build.return_value.open.side_effect = [
                 self.response({"issuer": "https://mac.example.test"}),
-                HTTPError("http://127.0.0.1:3201/mcp", 401, "Unauthorized",
+                HTTPError("http://127.0.0.1:3211/mcp", 401, "Unauthorized",
                           {"WWW-Authenticate": "Bearer"}, io.BytesIO()),
             ]
             self.assertTrue(service._endpoint_ready("https://mac.example.test"))

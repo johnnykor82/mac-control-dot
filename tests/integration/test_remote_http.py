@@ -48,7 +48,7 @@ class RemoteHTTPTests(unittest.TestCase):
         async def loopback_backend(scope, receive, send):
             # TestClient normally derives scope.server from the public URL. A real
             # reverse proxy reaches a loopback listener while preserving Host.
-            await app(dict(scope, server=("127.0.0.1", 3201)), receive, send)
+            await app(dict(scope, server=("127.0.0.1", 3211)), receive, send)
 
         return TestClient(loopback_backend, base_url=public_url)
 
@@ -83,7 +83,7 @@ class RemoteHTTPTests(unittest.TestCase):
         for host in ("mac.owner-tailnet.ts.net", "mac.owner-tailnet.ts.net:443"):
             with self.subTest(host=host):
                 self.assertEqual(client.get("/mcp", headers={"host": host}).status_code, 401)
-        for host in ("mac.owner-tailnet.ts.net:444", "mac.owner-tailnet.ts.net:3201", "mac.owner-tailnet.ts.net:bad"):
+        for host in ("mac.owner-tailnet.ts.net:444", "mac.owner-tailnet.ts.net:3211", "mac.owner-tailnet.ts.net:bad"):
             with self.subTest(host=host):
                 self.assertEqual(client.get("/mcp", headers={"host": host}).status_code, 421)
 
@@ -99,11 +99,11 @@ class RemoteHTTPTests(unittest.TestCase):
 
     def test_loopback_probe_hosts_and_origins_remain_allowed(self):
         client = self.make_client()
-        for host in ("localhost:3201", "127.0.0.1:3201", "[::1]:3201"):
+        for host in ("localhost:3211", "127.0.0.1:3211", "[::1]:3211"):
             with self.subTest(host=host):
                 self.assertEqual(client.get("/mcp", headers={"host": host}).status_code, 401)
-                self.assertEqual(client.get("/mcp", headers={"host": host, "origin": "http://localhost:3201"}).status_code, 401)
-                self.assertEqual(client.get("/mcp", headers={"host": host, "origin": "http://[::1]:3201"}).status_code, 401)
+                self.assertEqual(client.get("/mcp", headers={"host": host, "origin": "http://localhost:3211"}).status_code, 401)
+                self.assertEqual(client.get("/mcp", headers={"host": host, "origin": "http://[::1]:3211"}).status_code, 401)
                 self.assertEqual(client.get("/mcp", headers={"host": host, "origin": "https://attacker.test"}).status_code, 403)
 
     def test_missing_duplicate_or_malformed_host_is_rejected(self):

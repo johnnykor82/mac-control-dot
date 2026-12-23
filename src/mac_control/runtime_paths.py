@@ -6,12 +6,16 @@ The installer, not the MCP request, provisions this owner-scoped location.
 import os
 from pathlib import Path
 
-DEFAULT_DATA_ROOT = Path.home() / "Library" / "Application Support" / "MacControl" / "MCP-Dev"
+DEFAULT_DATA_ROOT = Path.home() / "Library" / "Application Support" / "MacControlDot" / "MCP-Dev"
 _override = os.environ.get("MAC_CONTROL_DATA_ROOT", "").strip()
 if _override:
     proposed = Path(_override).expanduser()
     if not proposed.is_absolute():
         raise ValueError("MAC_CONTROL_DATA_ROOT must be an absolute path")
+    resolved = proposed.resolve()
+    former = Path.home() / "MacControlMCP"
+    if former in (resolved, *resolved.parents) or any((parent / ".mac-control-installer-owned").exists() for parent in (resolved, *resolved.parents)):
+        raise ValueError("Mac Control Dot cannot use another product data root")
     DATA_ROOT = proposed
 else:
     DATA_ROOT = DEFAULT_DATA_ROOT

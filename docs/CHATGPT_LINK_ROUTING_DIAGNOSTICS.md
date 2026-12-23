@@ -26,24 +26,11 @@ ChatGPT connection eligibility.
   Local tool_end with status=ok proves only that the handler returned,
   not that an embedded terminal or remote SSH command exited with 0.
 
-## Observations, 2026-11-03
-
-The installed remote server and Watcher were running. Read-only calls to
-terminal_exec, mcp_diagnostics and ssh_profile_inventory succeeded with
-the current linked Mac Control MCP account. The actual local schemas
-contain no link_id. The owner-only audit includes two terminal_exec
-invocations starting with SSH and referring to client_traffics at
-07:14:44 and 07:59:09 UTC, both ended status=ok on MCP; remote exit
-status was not recorded in that metadata. No separate direct ssh_exec
-call with this query was observed. No corresponding eligibility error
-was found in the server stderr. This does not prove which other attempt
-was blocked at the platform layer.
-
 ## Troubleshooting for the agent and owner
 
 1. On linked-account eligibility failure, stop that call. Use the tool
    wrapper's currently advertised linked accounts, selecting the
-   specifically connected Mac Control MCP account when it is eligible.
+   specifically connected Mac Control Dot account when it is eligible.
    Do not manually inject link_id into the handler payload. If no
    eligible connection is available, the owner should inspect the
    connection in ChatGPT Settings > Plugins and reconnect or reauthorize

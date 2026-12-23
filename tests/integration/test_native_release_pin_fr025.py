@@ -10,12 +10,8 @@ SHA256 = '35f8b056554f534f305ddb571ead2bdb916a6558086f12665a667eba1d599265'
 
 class NativeReleasePinFR025Tests(unittest.TestCase):
     def test_pinned_archive_is_same_version_as_server_release(self):
-        self.assertEqual(
-            gui.RELEASE_URL,
-            'https://github.com/johnnykor82/mac-control-mcp-server/releases/'
-            'download/' + RELEASE + '/mac-control-native-' + RELEASE + '-universal.tar.gz',
-        )
-        self.assertEqual(gui.RELEASE_SHA256, SHA256)
+        self.assertIn("/mac-control-dot/releases/", gui.RELEASE_URL)
+        self.assertEqual(gui.RELEASE_SHA256, "")  # unpublished candidate must fail closed
 
     def test_native_download_guards_remain_strict(self):
         self.assertLess(gui.MAX_ARCHIVE, gui.MAX_EXPANDED)

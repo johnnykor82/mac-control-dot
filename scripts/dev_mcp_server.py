@@ -10,7 +10,7 @@ import argparse
 from fastmcp import FastMCP
 from mac_control.operations import system_info
 from mac_control.dev_enabled_operations import register_preview_operations
-from mac_control import background_browser_ops, background_native_ops, workspace_policy, maintenance_ops, account_profile
+from mac_control import background_native_ops, workspace_policy, maintenance_ops, account_profile
 from mac_control.audit_middleware import AuditMiddleware
 from mac_control.mandatory_audit_context import install_registration
 from mac_control.runtime_paths import DATA_ROOT
@@ -18,8 +18,8 @@ import os
 
 
 def make_server(*, include_mutations: bool = False, auth=None) -> FastMCP:
-    mcp = FastMCP("Mac Control MCP Server", auth=auth, instructions=workspace_policy.instructions())
-    install_registration(mcp, enforce_policy=True)  # Audit context + strict 143-tool effects.
+    mcp = FastMCP("Mac Control Dot", auth=auth, instructions=workspace_policy.instructions())
+    install_registration(mcp, enforce_policy=True)  # Audit context + strict 97-tool effects.
     # Owner-scoped audit records bounded actual arguments locally; remote audit API stays metadata-only.
     # Uninstalled read-only DEV preview creates no public-install files.
     if os.environ.get("MAC_CONTROL_DATA_ROOT"):
@@ -40,8 +40,6 @@ def make_server(*, include_mutations: bool = False, auth=None) -> FastMCP:
     if include_mutations:
         workspace_policy.register(mcp)
         maintenance_ops.register(mcp)
-    if include_mutations and background_browser_ops.enabled():
-        background_browser_ops.register(mcp)
     if include_mutations and background_native_ops.enabled():
         background_native_ops.register(mcp)
     return mcp
@@ -58,7 +56,7 @@ def main() -> None:
     if opts.stdio:
         make_server(include_mutations=True).run(transport="stdio", show_banner=False)
         return
-    port = opts.port or (3201 if opts.remote else 3101)
+    port = opts.port or (3211 if opts.remote else 3111)
     if not 1024 <= port <= 65535 or port in (3000, 9334, 9335):
         parser.error("Port must be unreserved and different from production ports")
     http_options = {}

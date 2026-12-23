@@ -48,7 +48,7 @@ def public_service_url(value: str) -> tuple[str, str, int]:
         raise ValueError("Invalid public service URL")
     parsed = urlsplit(value)
     path = parsed.path.rstrip("/")
-    if path and not re.fullmatch(r"/maccontrol(?:-[2-9][0-9]?)?", path):
+    if path and not re.fullmatch(r"/maccontrol-dot(?:-[2-9][0-9]?)?", path):
         raise ValueError("Invalid public service mount path")
     clean = parsed._replace(path="", query="", fragment="").geturl()
     if parsed.query or parsed.fragment or parsed.path.endswith("//"):

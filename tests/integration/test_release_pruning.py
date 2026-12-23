@@ -56,10 +56,10 @@ class RetentionTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve() / "MacControlMCP"
+        self.root = Path(tmp.name).resolve() / "MacControlDot"
         (self.root / "releases").mkdir(parents=True)
         (self.root / "data/run").mkdir(parents=True)
-        (self.root / ".mac-control-installer-owned").write_text("owned")
+        (self.root / ".mac-control-dot-installer-owned").write_text("owned")
         self.external = self.root.parent / "AgentWorkspace"
         (self.external / "projects").mkdir(parents=True)
         (self.external / "projects/important.txt").write_text("valuable")
@@ -75,6 +75,8 @@ class RetentionTests(unittest.TestCase):
         (path / "bin").mkdir(parents=True)
         (path / ".venv/bin").mkdir(parents=True)
         (path / "bin/mac-control-stdio-mcp.sh").write_text("mcp")
+        (path / "src/mac_control").mkdir(parents=True, exist_ok=True)
+        (path / "src/mac_control/dot_product.py").write_text("PRODUCT_ID = 'mac-control-dot'\n")
         (path / ".venv/bin/python").write_text("python")
         (path / ".venv/lib.txt").write_text("fixture" * 50)
         (path / "build/gui_clipboard_paste").mkdir(parents=True)
@@ -154,7 +156,7 @@ class RetentionTests(unittest.TestCase):
         self.assertTrue(self.old.exists())
 
     def test_missing_ownership_marker_refuses_delete(self):
-        (self.root / ".mac-control-installer-owned").unlink()
+        (self.root / ".mac-control-dot-installer-owned").unlink()
         with self.assertRaisesRegex(RuntimeError, "marker"):
             installer._release_cleanup_locked(self.root, dry_run=False)
         self.assertTrue(self.old.exists())
