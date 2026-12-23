@@ -10,6 +10,8 @@ Read [agent installation](AGENT_INSTALL.md), [workspace convention](AGENT_WORKSP
 
 `python3 scripts/install_mac_control.py --plan` checks the payload without installation. A reviewed universal native-helper RC archive with SHA256 must be provided for the candidate (or the GUI may be explicitly skipped, which does not establish full readiness). See the [macOS acceptance protocol](docs/DOT-MACOS-ACCEPTANCE.md). The old product's update feed and GUI binaries cannot be used with this variant.
 
-Use the [OAuth setup guide](docs/GITHUB_OAUTH_SETUP.md), [remote access guide](docs/REMOTE_ACCESS_GUIDE.md), [log monitor](docs/MCLOG.md) and [security policy](SECURITY.md). All normal authorizations, owner scopes, SSH identity checks, file SHA/CAS checks, audit context and native TCC remain required. Reuse the owner's existing Dot instructions privately, without copying private configuration or tokens.
+Use the [OAuth setup guide](docs/GITHUB_OAUTH_SETUP.md), [remote access guide](docs/REMOTE_ACCESS_GUIDE.md), [log monitor](docs/MCLOG.md) and [security policy](SECURITY.md). All normal authorizations, owner scopes, SSH identity checks, file SHA/CAS checks, audit context and native TCC remain required. The owner-approved user prompt is reproduced verbatim in [AGENT_INSTALL.md](AGENT_INSTALL.md#пользовательский-промпт-dot-копируемый-текст). Do not copy tokens or change existing personal settings automatically.
 
 License: MIT (see LICENSE). Original source and history retained in Git. [Русский](README.ru.md).
+
+GitHub Actions are manual-only pending the owner-approved macOS acceptance run.

@@ -1,9 +1,8 @@
 name: macOS source validation
 
+# Private review candidate: macOS workflow is owner-triggered only.
 on:
-  push:
-    branches: [main, "release/**", "feature/**"]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
