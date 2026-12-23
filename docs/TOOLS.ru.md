@@ -3,7 +3,7 @@
 [English version](TOOLS.md) · [Установка](../README.ru.md) · [Правила рабочей папки агента](../AGENT_WORKSPACE_POLICY.md)
 
 
-Каталог показывает возможности продукта, а не обещает доступность каждой операции сразу после установки. Набор объявленных и работающих инструментов зависит от настроек модулей, локальной конфигурации, установленных зависимостей, разрешений macOS и выбранного MCP-подключения. Полный набор из 97 включает семь опциональных фоновых нативных инструментов и get_profile только для авторизованного remote.
+Каталог показывает возможности продукта, а не обещает доступность каждой операции сразу после установки. Набор объявленных и работающих инструментов зависит от настроек модулей, локальной конфигурации, установленных зависимостей, разрешений macOS и выбранного MCP-подключения. Полный набор из 99 включает 97 сохранённых и 2 инструмента импорта, в том числе семь опциональных фоновых нативных инструментов и get_profile только для авторизованного remote.
 
 ## Как читать каталог
 
@@ -292,3 +292,12 @@ All 97 names; the server supplies authoritative JSON schemas and optional featur
 | `terminal_send` | False | session |
 | `workspace_policy` | True | — |
 | `write_file` | False | path, content |
+
+## HTTPS attachment import / Импорт вложений
+
+| Tool | Mode | Purpose |
+|---|---|---|
+| `fs_import_attachment` | W | Start binary streaming import from host-provided file descriptor to AgentWorkspace/downloads; requires filename, expected_bytes, expected_sha256; optional resume_id |
+| `fs_import_status` | R | Query own transfer_id and verified result; no payload or signed URL returned |
+
+[Contract and usage](ATTACHMENT_IMPORT_SPEC.md); no arbitrary URL fetch, no overwrite, live Dot attachment acceptance pending.

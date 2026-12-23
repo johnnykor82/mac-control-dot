@@ -9,6 +9,7 @@ bin/mac-control-remote-mcp.sh
 bin/mac-control-stdio-mcp.sh
 bin/maccontrol
 bin/mclog
+docs/ATTACHMENT_IMPORT_SPEC.md
 docs/CAPABILITIES.md
 docs/CAPABILITIES.ru.md
 docs/CHATGPT_LINK_ROUTING_DIAGNOSTICS.md
@@ -68,6 +69,7 @@ src/mac_control/__main__.py
 src/mac_control/account_profile.py
 src/mac_control/argument_guidance.py
 src/mac_control/assets/gui_agent.swift
+src/mac_control/attachment_import.py
 src/mac_control/audit_middleware.py
 src/mac_control/background_native_ops.py
 src/mac_control/chat_identity.py

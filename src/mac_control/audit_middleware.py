@@ -191,6 +191,33 @@ def conversation_ref(meta):
     return hashlib.sha256(("chatgpt-session:" + opaque).encode()).hexdigest()[:10]
 
 
+def attachment_audit_arguments(name: str, arguments):
+    """Provided-file descriptors and transfer capabilities are never auditable raw."""
+    if name not in ("fs_import_attachment", "fs_import_status") or not isinstance(arguments, dict):
+        return arguments
+    result = {}
+    for key in ("file", "transfer_id", "resume_id"):
+        if key in arguments:
+            result[key] = "[redacted attachment credential]"
+    n = arguments.get("expected_bytes")
+    if type(n) is int and 0 <= n <= 32 * 1024**3:
+        result["expected_bytes"] = n
+    digest = arguments.get("expected_sha256")
+    if isinstance(digest, str) and re.fullmatch(r"[a-fA-F0-9]{64}", digest):
+        result["expected_sha256"] = digest
+    # Do not log arbitrary inputs, even invalid filenames/unknown keys that may contain URLs.
+    if "filename" in arguments:
+        result["filename"] = "[attachment name]"
+    context = arguments.get("audit_context")
+    if isinstance(context, dict):
+        result["audit_context"] = {
+            key: re.sub(r"https?://[^\s]+", "[redacted URL]", value, flags=re.I)
+            for key, value in context.items()
+            if key in ("task_id", "action", "authorization_basis", "chat_marker") and isinstance(value, str)
+        }
+    return result
+
+
 class AuditMiddleware(Middleware):
     def __init__(self, log_dir: Path):
         self.log_dir = Path(log_dir)
@@ -239,7 +266,7 @@ class AuditMiddleware(Middleware):
         # Capture actual MCP input arguments locally. Only the anonymized
         # conversation fingerprint (if supplied) is retained from client _meta.
         name = str(context.message.name)[:100]
-        arguments = getattr(context.message, "arguments", None)
+        arguments = attachment_audit_arguments(name, getattr(context.message, "arguments", None))
         record = {
             "event": "tool_start", "id": request_id, "tool": name,
             "arguments": capture_arguments(arguments),

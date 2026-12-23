@@ -1,6 +1,6 @@
 BETA SOURCE INVENTORY — independent macOS acceptance pending.
 Source project: mac-control-dot
-Included files: 247
+Included files: 250
 
 .github/workflows/source-tests.yml
 .gitignore
@@ -19,6 +19,7 @@ bin/mclog
 contracts/current-dynamic-operations.json
 contracts/dot-baseline.json
 contracts/stable-parity-20261023.json
+docs/ATTACHMENT_IMPORT_SPEC.md
 docs/CAPABILITIES.md
 docs/CAPABILITIES.ru.md
 docs/CHATGPT_LINK_ROUTING_DIAGNOSTICS.md
@@ -114,6 +115,7 @@ src/mac_control/__main__.py
 src/mac_control/account_profile.py
 src/mac_control/argument_guidance.py
 src/mac_control/assets/gui_agent.swift
+src/mac_control/attachment_import.py
 src/mac_control/audit_middleware.py
 src/mac_control/background_native_ops.py
 src/mac_control/chat_identity.py
@@ -153,6 +155,7 @@ tests/__init__.py
 tests/fixtures/installer_acceptance_matrix.json
 tests/integration/__init__.py
 tests/integration/test_argument_guidance.py
+tests/integration/test_attachment_import.py
 tests/integration/test_authenticated_profile_fr025.py
 tests/integration/test_bf26_mandatory_audit_context.py
 tests/integration/test_bf28_chat_marker.py

@@ -113,7 +113,7 @@ def install_registration(server, *, enforce_policy: bool = False) -> None:
     """Preserve audit schemas; enforce audited effects on production registries.
 
     Fixture FastMCP instances keep the old flexible registration behavior,
-    while make_server opts into the closed 143-name production registry.
+    while make_server opts into the closed production registry.
     """
     underlying = server.tool
     if enforce_policy:

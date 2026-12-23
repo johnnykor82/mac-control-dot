@@ -37,7 +37,7 @@ COPY_DIRS = ("src", "scripts", "bin", "requirements")
 COPY_FILES = ("README.md", "README.ru.md", "AGENT_INSTALL.md",
               "AGENT_WORKSPACE_POLICY.md", "SECURITY.md", "LICENSE",
               "docs/GITHUB_OAUTH_SETUP.md", "docs/REMOTE_ACCESS_GUIDE.md",
-              "docs/INSTALL_CONTENTS.md", "docs/MCLOG.md", "docs/PUBLIC_RELEASE_GATES.md",
+              "docs/INSTALL_CONTENTS.md", "docs/ATTACHMENT_IMPORT_SPEC.md", "docs/MCLOG.md", "docs/PUBLIC_RELEASE_GATES.md",
               "docs/RELEASE_NOTES_BETA.md", "docs/DOT-PLAN.md", "docs/NATIVE_GUI.md", "docs/DOT-MACOS-ACCEPTANCE.md", "docs/CHATGPT_LINK_ROUTING_DIAGNOSTICS.md",
               "docs/CHATGPT_SETUP.ru.md", "docs/CAPABILITIES.md", "docs/CAPABILITIES.ru.md",
               "docs/TOOLS.md", "docs/TOOLS.ru.md", "docs/TOOL_ARGUMENT_ERRORS.md", "docs/TOOL_ARGUMENT_COMPATIBILITY_FR025.md",

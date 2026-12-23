@@ -18,7 +18,7 @@ class AllToolSchemaTests(unittest.TestCase):
         cls.tools = asyncio.run(collect())
 
     def test_all_142_schemas_are_well_formed_and_named(self):
-        self.assertEqual(len(self.tools), 96)
+        self.assertEqual(len(self.tools), 98)
         for tool in self.tools:
             with self.subTest(tool=tool.name):
                 Draft202012Validator.check_schema(tool.parameters)

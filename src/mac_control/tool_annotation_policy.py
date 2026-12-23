@@ -1,4 +1,4 @@
-"""Audited, explicit MCP tool effects for the 97 owner-visible operations.
+"""Audited, explicit MCP tool effects for the 99 owner-visible operations.
 
 A four-boolean contract, NOT an authorization mechanism. AuditContext and
 underlying operation permissions remain unchanged. Generated from the 2026-11-11
@@ -24,6 +24,8 @@ _ROWS = {
     "chat_marker_issue": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
     "custom_command": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False},
     "custom_query": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    "fs_import_attachment": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True},
+    "fs_import_status": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     "fs_list": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     "fs_mkdir": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False},
     "fs_move": {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False},

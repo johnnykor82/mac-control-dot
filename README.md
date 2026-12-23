@@ -2,7 +2,7 @@
 
 # Mac Control Dot
 
-Independent, owner-controlled macOS MCP server based on Mac Control. This is a source candidate, not an installed or published release. All 97 retained tools are described in [catalog](docs/TOOLS.md); supported modules include files, Git, terminal, native GUI, SSH/SFTP, local diagnostics, downstream MCP, maintenance and audit. Dot handles agent coordination internally.
+Independent, owner-controlled macOS MCP server based on Mac Control. This is a source candidate, not an installed or published release. All 97 retained + 2 attachment import tools are described in [catalog](docs/TOOLS.md); supported modules include files, Git, terminal, native GUI, SSH/SFTP, local diagnostics, downstream MCP, maintenance and audit. Dot handles agent coordination internally.
 
 ## Installation and safety
 
@@ -15,3 +15,7 @@ Use the [OAuth setup guide](docs/GITHUB_OAUTH_SETUP.md), [remote access guide](d
 License: MIT (see LICENSE). Original source and history retained in Git. [Русский](README.ru.md).
 
 GitHub Actions are manual-only pending the owner-approved macOS acceptance run.
+
+### HTTPS attachment import
+
+`fs_import_attachment` and `fs_import_status`: [contract, safety bounds and activation](docs/ATTACHMENT_IMPORT_SPEC.md). Host support is required; native Dot live transfer is not yet verified. No additional listeners or external services.

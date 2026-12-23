@@ -2,7 +2,7 @@
 
 # Mac Control Dot
 
-Отдельная версия Mac Control для работы через Dot. Кандидат в релиз из исходников, не установленный и не опубликованный продукт. Сохранены 97 инструментов в полном режиме: файлы, Git, терминал, нативный GUI, SSH/SFTP, диагностика, downstream MCP, обслуживание и аудит. Управление субагентами осуществляется штатно внутри Dot. [Полный каталог инструментов](docs/TOOLS.ru.md).
+Отдельная версия Mac Control для работы через Dot. Кандидат в релиз из исходников, не установленный и не опубликованный продукт. Сохранены 97 исходных инструментов и добавлены 2 для импорта в полном режиме: файлы, Git, терминал, нативный GUI, SSH/SFTP, диагностика, downstream MCP, обслуживание и аудит. Управление субагентами осуществляется штатно внутри Dot. [Полный каталог инструментов](docs/TOOLS.ru.md).
 
 Перед установкой: [инструкция агенту](AGENT_INSTALL.md), [правила рабочей папки](AGENT_WORKSPACE_POLICY.md), [план](docs/DOT-PLAN.md), [приёмка на macOS](docs/DOT-MACOS-ACCEPTANCE.md). Независимые каталог `~/MacControlDot`, LaunchAgent `org.maccontrol.dot.remote`, помощник `org.maccontrol.dot.gui`, порт remote 3211, preview 3111, HTTPS-префикс `/maccontrol-dot`, команды `maccontrol-dot` и `mclog-dot`. Пользовательский workspace прежний: `~/AgentWorkspace`, если владелец не задаёт иной. Старая установка и её данные не мигрируются автоматически.
 
@@ -13,3 +13,7 @@
 Лицензия MIT. [English](README.md).
 
 Проверки GitHub Actions запускаются только вручную после отдельного решения владельца о macOS-прогоне. Сборка ещё не принята на macOS.
+
+### HTTPS attachment import
+
+`fs_import_attachment` and `fs_import_status`: [contract, safety bounds and activation](docs/ATTACHMENT_IMPORT_SPEC.md). Host support is required; native Dot live transfer is not yet verified. No additional listeners or external services.

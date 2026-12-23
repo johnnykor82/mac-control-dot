@@ -3,7 +3,7 @@
 [Русская версия](TOOLS.ru.md) · [Installation](../README.md) · [Agent workspace convention](../AGENT_WORKSPACE_POLICY.md)
 
 
-The catalog describes the available product surface, not a promise that every tool works immediately after installation. Installed feature flags, local configuration, dependency availability, macOS permissions, and the selected MCP connection determine which tools are advertised and usable. The full 97-tool count includes all seven optional native-background tools and the authenticated-only profile tool.
+The catalog describes the available product surface, not a promise that every tool works immediately after installation. Installed feature flags, local configuration, dependency availability, macOS permissions, and the selected MCP connection determine which tools are advertised and usable. The full 99-tool count (97 retained plus two attachment tools) includes all seven optional native-background tools and the authenticated-only profile tool.
 
 ## How to read the catalog
 
@@ -302,3 +302,12 @@ All 97 names; the server supplies authoritative JSON schemas and optional featur
 | `terminal_send` | False | session |
 | `workspace_policy` | True | — |
 | `write_file` | False | path, content |
+
+## HTTPS attachment import / Импорт вложений
+
+| Tool | Mode | Purpose |
+|---|---|---|
+| `fs_import_attachment` | W | Start binary streaming import from host-provided file descriptor to AgentWorkspace/downloads; requires filename, expected_bytes, expected_sha256; optional resume_id |
+| `fs_import_status` | R | Query own transfer_id and verified result; no payload or signed URL returned |
+
+[Contract and usage](ATTACHMENT_IMPORT_SPEC.md); no arbitrary URL fetch, no overwrite, live Dot attachment acceptance pending.

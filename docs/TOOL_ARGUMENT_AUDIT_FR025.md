@@ -3,9 +3,9 @@
 Автоматически воспроизводимый аудит исходников и схем MCP; без вызова
 инструментов, доступа к пользовательским аргументам и изменения production.
 
-- Всего: **96** инструментов (73 frozen, 23 дополнительных).
+- Всего: **98** инструментов (73 frozen, 25 дополнительных).
 - Опциональные background-инструменты зарегистрированы только в памяти.
-- Статические исключения из 17 модулей: PermissionError=30, RuntimeError=23, TypeError=2, ValueError=138.
+- Статические исключения из 18 модулей: PermissionError=30, RuntimeError=23, TypeError=2, ValueError=139.
 - Не классифицированных статических сообщений: **35**.
 - Статические raise-сайты не являются доказательством ошибки параметра;
   ошибки среды, зависимости и после побочного эффекта проверяются отдельно.
@@ -18,7 +18,7 @@
 | background | 7 |
 | chat | 1 |
 | custom | 2 |
-| fs | 10 |
+| fs | 12 |
 | git | 10 |
 | gui | 13 |
 | launchd | 2 |
@@ -55,6 +55,8 @@
 | chat_marker_issue | audit_context | 1 | additional |
 | custom_command | audit_context, operation | 3 | additional |
 | custom_query | audit_context | 3 | additional |
+| fs_import_attachment | audit_context, expected_bytes, expected_sha256, file, filename | 6 | additional |
+| fs_import_status | audit_context, transfer_id | 2 | additional |
 | fs_list | audit_context | 4 | frozen |
 | fs_mkdir | audit_context, path, project | 3 | frozen |
 | fs_move | audit_context, destination, project, source | 4 | frozen |
@@ -156,6 +158,7 @@
 | system_ops.py | 16 | 0 | 0 | 0 |
 | maintenance_ops.py | 20 | 7 | 6 | 2 |
 | background_native_ops.py | 0 | 1 | 0 | 0 |
+| attachment_import.py | 1 | 0 | 0 | 0 |
 
 ## Backlog: необходима классификация
 

@@ -48,7 +48,7 @@ def _module_inventory() -> list[dict]:
     paths = sorted((root / "legacy_handlers").glob("*.py"))
     paths += [root / part for part in (
         "maintenance_ops.py",
-        "background_native_ops.py")]
+        "background_native_ops.py", "attachment_import.py")]
     modules = []
     for path in paths:
         kinds = Counter()
