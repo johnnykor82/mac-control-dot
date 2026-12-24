@@ -65,6 +65,22 @@ def _release_version(value) -> str | None:
     return match.group(1) if match else None
 
 
+def _ip_values(value: object) -> list[str]:
+    """Tailscale may return JSON null while NeedsLogin. Accept only real IP
+    strings from a list; never iterate a malformed string/dict/nested list."""
+    if not isinstance(value, (list, tuple)):
+        return []
+    valid = []
+    for item in value:
+        if not isinstance(item, str):
+            continue
+        try:
+            valid.append(str(ipaddress.ip_address(item)))
+        except ValueError:
+            continue
+    return valid
+
+
 def tailscale_state() -> dict:
     executable = tailscale_cli()
     if not executable:
@@ -107,13 +123,13 @@ def tailscale_state() -> dict:
                 break
     return {
         "installed": True, "logged_in": status.returncode == 0 and data.get("BackendState") == "Running",
-        "device_dns_name": str(device.get("DNSName", "")).rstrip("."),
-        "backend_state": data.get("BackendState", "unknown"),
+        "device_dns_name": device["DNSName"].rstrip(".") if isinstance(device.get("DNSName"), str) else "",
+        "backend_state": data["BackendState"] if isinstance(data.get("BackendState"), str) else "unknown",
         "version": client_version,
         "daemon_version": daemon_release,
         "version_mismatch": mismatch,
         "cli_path": executable,
-        "tailscale_ips": device.get("TailscaleIPs", []),
+        "tailscale_ips": _ip_values(device.get("TailscaleIPs")),
     }
 
 
@@ -240,9 +256,14 @@ def _guided_tailscale(local: dict) -> dict:
     except (OSError, subprocess.TimeoutExpired, ValueError):
         state = {"installed": False, "logged_in": False,
                  "error": "Tailscale CLI status is unavailable"}
+    addresses = local.get("local_addresses")
+    if not isinstance(addresses, dict):
+        addresses = {}
     local_ips = {value for family in ("ipv4", "ipv6")
-                 for value in local.get("local_addresses", {}).get(family, [])}
-    state["interface_verified"] = bool(local_ips.intersection(state.get("tailscale_ips", [])))
+                 for value in _ip_values(addresses.get(family))}
+    # Defense in depth for partial/legacy/malformed state and mocks.
+    state["tailscale_ips"] = _ip_values(state.get("tailscale_ips"))
+    state["interface_verified"] = bool(local_ips.intersection(state["tailscale_ips"]))
     return state
 
 
@@ -343,6 +364,11 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
             prompt = text(language,
                 'Enter CONNECT to request a Tailscale sign-in link and wait for owner login; READY to recheck; Enter to defer: ',
                 'Введите CONNECT, чтобы получить ссылку входа Tailscale и дождаться входа владельца; READY («ГОТОВО») для проверки; Enter — отложить: ')
+            if (state.get("cli_path") in setup_tailscale.CLI_PATHS
+                    and state.get("backend_state") in ("NeedsLogin", "NoState")):
+                prompt = text(language,
+                    'Enter CONNECT for owner sign-in; OPERATOR to explicitly grant this user operator rights on the running logged-out console daemon (no restart); READY to recheck; Enter to defer: ',
+                    'CONNECT — вход владельца; OPERATOR — явно выдать текущему пользователю права оператора запущенного консольного daemon без входа (без перезапуска); READY — проверить; Enter — отложить: ')
         elif (state.get("installed") and not state.get("logged_in")
               and state.get("backend_state") == "unknown"):
             prompt = text(language,
@@ -365,6 +391,12 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
         elif (answer == "start" and state.get("installed") and not state.get("logged_in")
               and state.get("backend_state") == "unknown"):
             bootstrap = setup_tailscale.resume_console_start(language=language)
+            report["tailscale_bootstrap"] = bootstrap
+            print(text(language, 'Tailscale console bootstrap status: ', 'Статус установки консольного Tailscale: ') + bootstrap["status"])
+        elif (answer == "operator" and state.get("installed") and not state.get("logged_in")
+                and state.get("cli_path") in setup_tailscale.CLI_PATHS
+                and state.get("backend_state") in ("NeedsLogin", "NoState")):
+            bootstrap = setup_tailscale.resume_console_operator(language=language)
             report["tailscale_bootstrap"] = bootstrap
             print(text(language, 'Tailscale console bootstrap status: ', 'Статус установки консольного Tailscale: ') + bootstrap["status"])
         elif (answer == "connect" and state.get("installed") and not state.get("logged_in")

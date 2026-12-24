@@ -13,3 +13,5 @@ Commands from reviewed source on the authorized Mac: `python3 scripts/install_ma
 Connection URL: selected HTTPS origin/prefix + `/mcp`. Test anonymous 401, successful owner OAuth, safe system_info and get_profile before enabling further tasks. Check local `mclog-dot`; the remote audit API exposes metadata only. If a platform restriction blocks a tool, stop, do not bypass; see [routing diagnostics](CHATGPT_LINK_ROUTING_DIAGNOSTICS.md).
 
 Before stopping/removing, owner proves only this product's public forwarding is disabled. Rolling back and uninstalling must not touch the other installation or user projects.
+
+If a console install is interrupted after the root daemon starts but before owner operator setup, rerun setup without reinstalling. The wizard accepts the modern Homebrew sh.brew.tailscale and older homebrew.mxcl.tailscale root labels; a logged-out status may contain null IP lists and must remain pending, never crash. On the verified, not-yet-connected console service, explicitly choose OPERATOR to grant the current user operator rights, then CONNECT for owner sign-in. No daemon restart or public forwarding is implied.

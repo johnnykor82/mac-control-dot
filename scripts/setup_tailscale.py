@@ -25,7 +25,11 @@ except ImportError:
 
 CLI_PATHS = ("/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale")
 DAEMON_PATHS = ("/opt/homebrew/bin/tailscaled", "/usr/local/bin/tailscaled")
-SERVICE = "system/homebrew.mxcl.tailscale"
+# Homebrew's modern service label is sh.brew.<formula>; older installations
+# use homebrew.mxcl.<formula>. Treat either existing daemon as an ownership
+# boundary, never start a second one merely because the old label is absent.
+SERVICE_LABELS = ("sh.brew.tailscale", "homebrew.mxcl.tailscale")
+SERVICE = "system/homebrew.mxcl.tailscale"  # legacy compatibility constant
 LOGIN_TIMEOUT = 300
 MAX_JSON_BUFFER = 256 * 1024
 
@@ -60,9 +64,7 @@ def existing_installation() -> bool:
     # already exists (including an incomplete GUI installation).
     paths = [Path(p) for p in (*CLI_PATHS, *DAEMON_PATHS)]
     paths += [Path("/Library/LaunchDaemons/com.tailscale.tailscaled.plist"),
-              Path("/Library/LaunchDaemons/homebrew.mxcl.tailscale.plist"),
-              Path("/Library/Tailscale/tailscaled.state"),
-              Path.home() / "Library/LaunchAgents/homebrew.mxcl.tailscale.plist"]
+              Path("/Library/Tailscale/tailscaled.state"), *_formula_service_plists()]
     return bool(_gui_present() or shutil.which("tailscale") or shutil.which("tailscaled")
                 or any(p.exists() or p.is_symlink() for p in paths))
 
@@ -80,8 +82,21 @@ def _visible(argv: list[str], timeout: int) -> bool:
     return result.returncode == 0
 
 
+def _formula_service_plists() -> tuple[Path, ...]:
+    return tuple(directory / (label + ".plist")
+                 for directory in (Path("/Library/LaunchDaemons"),
+                                   Path.home() / "Library/LaunchAgents")
+                 for label in SERVICE_LABELS)
+
+
+def _registered_console_services() -> tuple[str, ...]:
+    return tuple(label for label in SERVICE_LABELS
+                 if _capture(["/bin/launchctl", "print", "system/" + label],
+                             timeout=10).returncode == 0)
+
+
 def _service_registered() -> bool:
-    return _capture(["/bin/launchctl", "print", SERVICE], timeout=10).returncode == 0
+    return bool(_registered_console_services())
 
 
 def _formula_installed(brew: str) -> bool:
@@ -103,9 +118,7 @@ def _backend_reachable(cli: str) -> bool:
 
 def _daemon_artifacts_present() -> bool:
     paths = (Path("/Library/LaunchDaemons/com.tailscale.tailscaled.plist"),
-             Path("/Library/LaunchDaemons/homebrew.mxcl.tailscale.plist"),
-             Path("/Library/Tailscale"),
-             Path.home() / "Library/LaunchAgents/homebrew.mxcl.tailscale.plist")
+             Path("/Library/Tailscale"), *_formula_service_plists())
     return (any(p.exists() or p.is_symlink() for p in paths)
             or _capture(["/usr/bin/pgrep", "-x", "tailscaled"], timeout=5).returncode == 0)
 
@@ -192,6 +205,55 @@ def resume_console_start(*, language: str = "ru") -> dict:
         if not cli:
             return {"status": "existing_client_preserved"}
         return _start_fresh_console(brew, cli, language=language)
+    except (OSError, subprocess.TimeoutExpired):
+        return {"status": "bootstrap_interrupted_recheck"}
+
+
+def resume_console_operator(*, language: str = "ru") -> dict:
+    """Explicit owner OPERATOR recovery for an already started, logged-out formula.
+    Never start/restart a daemon, modify a GUI client or an authenticated node.
+    Only the caller's separate owner confirmation authorizes this permission change.
+    """
+    if sys.platform != "darwin" or not interactive_terminal() or os.geteuid() == 0:
+        return {"status": "pending_owner_terminal"}
+    brew = brew_cli()
+    if not brew:
+        return {"status": "homebrew_required"}
+    try:
+        cli = _confirmed_formula_cli(brew)
+        labels = _registered_console_services()
+        if not cli or len(labels) != 1:
+            return {"status": "existing_client_preserved"}
+        response = _capture([cli, "status", "--json"], timeout=8)
+        try:
+            state = json.loads(response.stdout)
+        except ValueError:
+            return {"status": "daemon_unverified"}
+        if not isinstance(state, dict) or state.get("BackendState") not in ("NeedsLogin", "NoState"):
+            return {"status": "existing_daemon_preserved"}
+        device = state.get("Self")
+        if device is not None and not isinstance(device, dict):
+            return {"status": "daemon_unverified"}
+        # Reject a connected/previously configured node, or malformed IP fields.
+        if (state.get("CurrentTailnet") not in (None, {})
+                or state.get("TailscaleIPs") not in (None, [])
+                or (device or {}).get("TailscaleIPs") not in (None, [])):
+            return {"status": "existing_daemon_preserved"}
+        user = pwd.getpwuid(os.getuid()).pw_name
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", user) or user == "root":
+            return {"status": "operator_identity_unverified"}
+        # Recheck exact root service before the only privileged operation.
+        if _registered_console_services() != labels:
+            return {"status": "daemon_unverified"}
+        print(text(language,
+                   "Granting this user operator access to the already running, logged-out console daemon; enter your admin password locally if prompted.",
+                   "Выдаю текущему пользователю права оператора уже запущенного консольного daemon без входа; при запросе введите пароль администратора локально."), flush=True)
+        if not _visible(["/usr/bin/sudo", cli, "set", "--operator=" + user], 45):
+            return {"status": "operator_setup_pending"}
+        if not _backend_reachable(cli):
+            return {"status": "daemon_unverified"}
+        return {"status": "console_ready_for_login", "cli_path": cli,
+                "operator": user, "public_forwarding": False}
     except (OSError, subprocess.TimeoutExpired):
         return {"status": "bootstrap_interrupted_recheck"}
 

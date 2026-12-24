@@ -38,3 +38,5 @@
 Официальные контракты: [OpenAI OAuth](https://developers.openai.com/plugins/build/auth), [MCP 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), [OAuth Security BCP](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14), [Apple Keychain](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains). Техническая спецификация: [LOCAL_OAUTH_SPEC](LOCAL_OAUTH_SPEC.md).
 
 **Статус этого кандидата:** синтетические и VM проверки не означают, что реальная связь с ChatGPT уже принята. Фактическое системное подтверждение владельцем, публичный HTTPS и OAuth вход реального ChatGPT остаются отдельными условиями допуска.
+
+Если Tailscale уже запущен, но вход ещё не выполнен, не переустанавливайте и не перезапускайте его. Мастер распознаёт новые и старые labels Homebrew. Для подтверждённого консольного daemon без входа выберите OPERATOR (явно разрешить текущему пользователю управление, ввод пароля только локально), затем CONNECT. Это не включает Funnel.
