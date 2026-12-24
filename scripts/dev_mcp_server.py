@@ -19,7 +19,7 @@ import os
 
 def make_server(*, include_mutations: bool = False, auth=None) -> FastMCP:
     mcp = FastMCP("Mac Control Dot", auth=auth, instructions=workspace_policy.instructions())
-    install_registration(mcp, enforce_policy=True)  # Audit context + strict 99-tool effects.
+    install_registration(mcp, enforce_policy=True)  # Audit context + strict 100-tool effects.
     # Owner-scoped audit records bounded actual arguments locally; remote audit API stays metadata-only.
     # Uninstalled read-only DEV preview creates no public-install files.
     if os.environ.get("MAC_CONTROL_DATA_ROOT"):
@@ -41,6 +41,7 @@ def make_server(*, include_mutations: bool = False, auth=None) -> FastMCP:
         workspace_policy.register(mcp)
         maintenance_ops.register(mcp)
         attachment_import.register(mcp, remote=auth is not None)
+        attachment_import.install_input_guard(mcp)
     if include_mutations and background_native_ops.enabled():
         background_native_ops.register(mcp)
     return mcp

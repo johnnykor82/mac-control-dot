@@ -192,16 +192,17 @@ def conversation_ref(meta):
 
 
 def attachment_audit_arguments(name: str, arguments):
-    """Provided-file descriptors and transfer capabilities are never auditable raw."""
-    if name not in ("fs_import_attachment", "fs_import_status") or not isinstance(arguments, dict):
+    """Provided-file descriptors, signed URLs and transfer capabilities are never auditable raw."""
+    if name not in ("fs_import_attachment", "fs_import_url", "fs_import_status") or not isinstance(arguments, dict):
         return arguments
     result = {}
-    for key in ("file", "transfer_id", "resume_id"):
+    for key in ("file", "url", "transfer_id", "resume_id", "request_id"):
         if key in arguments:
             result[key] = "[redacted attachment credential]"
-    n = arguments.get("expected_bytes")
-    if type(n) is int and 0 <= n <= 32 * 1024**3:
-        result["expected_bytes"] = n
+    for key in ("expected_bytes", "max_bytes"):
+        n = arguments.get(key)
+        if type(n) is int and 0 <= n <= 32 * 1024**3:
+            result[key] = n
     digest = arguments.get("expected_sha256")
     if isinstance(digest, str) and re.fullmatch(r"[a-fA-F0-9]{64}", digest):
         result["expected_sha256"] = digest

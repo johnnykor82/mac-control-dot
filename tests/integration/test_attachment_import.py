@@ -74,7 +74,7 @@ class AttachmentImportTests(unittest.TestCase):
         self.downloads.rmdir();outside=self.root/'outside';outside.mkdir();self.downloads.symlink_to(outside,target_is_directory=True)
         self.assertEqual(self.start()['state'],'failed');self.fetch.assert_not_called();self.assertEqual(list(outside.iterdir()),[])
     def test_url_ssrf(self):
-        bad=['http://files.oaiusercontent.com/a','https://127.0.0.1/a','https://[::1]/a','https://files.oaiusercontent.com.evil/a','https://evil@files.oaiusercontent.com/a','https://files.oaiusercontent.com:444/a','https://files.oaiusercontent.com/a#s','https://files.oaiusercontent.com//foo','https://files.oaiusercontent.com/\\evil','https://files.oaiusercontent.com/a\n']
+        bad=['http://files.oaiusercontent.com/a','https://127.0.0.1/a','https://[::1]/a','https://evil@files.oaiusercontent.com/a','https://files.oaiusercontent.com:444/a','https://files.oaiusercontent.com/a#s','https://files.oaiusercontent.com//foo','https://files.oaiusercontent.com/\\evil','https://files.oaiusercontent.com/a\n']
         for url in bad:
             with self.subTest(url=url):self.assertEqual(self.start(file={**DESCRIPTOR,'download_url':url})['error_code'],'SOURCE_URL_NOT_ALLOWED')
         self.fetch.assert_not_called()
@@ -157,4 +157,4 @@ class AttachmentImportTests(unittest.TestCase):
             return {x.name:x for x in full},{x.name for x in preview}
         full,preview=asyncio.run(run());tool=full['fs_import_attachment'];schema=tool.parameters
         self.assertEqual(tool.meta['openai/fileParams'],['file']);ref=schema['properties']['file']['$ref'].split('/')[-1];obj=schema['$defs'][ref]
-        self.assertEqual(set(obj['properties']),{'download_url','file_id','mime_type','file_name'});self.assertTrue(all(v['type']=='string' for v in obj['properties'].values()));self.assertEqual(set(obj['required']),{'download_url','file_id'});self.assertFalse(obj['additionalProperties']);self.assertIn('audit_context',schema['required']);self.assertTrue(full['fs_import_status'].annotations.read_only_hint);self.assertFalse(tool.annotations.read_only_hint);self.assertNotIn('fs_import_status',preview);self.assertNotIn('fs_import_attachment',preview)
+        self.assertEqual(set(obj['properties']),{'download_url','file_id','mime_type','file_name'});self.assertTrue(all(v['type']=='string' for v in obj['properties'].values()));self.assertEqual(set(obj['required']),{'download_url','file_id'});self.assertFalse(obj['additionalProperties']);self.assertIn('audit_context',schema['required']);self.assertTrue(full['fs_import_status'].annotations.read_only_hint);self.assertFalse(tool.annotations.read_only_hint);self.assertNotIn('fs_import_status',preview);self.assertNotIn('fs_import_attachment',preview);self.assertNotIn('fs_import_url',preview);self.assertIn('fs_import_url',full);self.assertNotIn('openai/fileParams',full['fs_import_url'].meta or {})

@@ -27,7 +27,7 @@ class StdioBoundaryTests(unittest.TestCase):
         self.assertEqual(set(local)-set(web),
                          LOCAL_MUTATION_OPERATIONS | LOCAL_COMPAT_READ_OPERATIONS | LOCAL_GUI_READ_OPERATIONS | LOCAL_TERMINAL_READ_OPERATIONS | LOCAL_BRIDGE_READ_OPERATIONS | {"workspace_policy", "audit_tail", "audit_search", "chat_marker_issue", "list_workspace",
                           "process_snapshot", "read_service_log", "mcp_diagnostics", "read_file",
-                          "write_file", "restart_server", "self_update_start", "self_update_status", "custom_query", "custom_command", "fs_import_attachment", "fs_import_status"})
+                          "write_file", "restart_server", "self_update_start", "self_update_status", "custom_query", "custom_command", "fs_import_attachment", "fs_import_status", "fs_import_url"})
         for name in LOCAL_GUI_READ_OPERATIONS:
             self.assertTrue(local[name])
             self.assertNotIn(name,web)
@@ -38,7 +38,7 @@ class StdioBoundaryTests(unittest.TestCase):
         for name in LOCAL_BRIDGE_READ_OPERATIONS:
             self.assertTrue(local[name])
             self.assertNotIn(name,web)
-        self.assertEqual(len(stdio),91)
+        self.assertEqual(len(stdio),92)
         legacy = inspect_existing_handlers()
         for n in LOCAL_MUTATION_OPERATIONS:
             self.assertIn(n,legacy)

@@ -27,9 +27,9 @@ class DotProductTests(unittest.TestCase):
                 account_profile.register(server)
                 return await server.list_tools(run_middleware=False)
         tools={t.name:t for t in asyncio.run(run())}
-        self.assertEqual(len(tools),99)
-        self.assertEqual(set(tools),KEEP | {"fs_import_attachment","fs_import_status"})
-        self.assertEqual(set(TOOL_ANNOTATIONS),KEEP | {"fs_import_attachment","fs_import_status"})
+        self.assertEqual(len(tools),100)
+        self.assertEqual(set(tools),KEEP | {"fs_import_attachment","fs_import_status","fs_import_url"})
+        self.assertEqual(set(TOOL_ANNOTATIONS),KEEP | {"fs_import_attachment","fs_import_status","fs_import_url"})
         self.assertEqual(len(DROP),46)
         for name,tool in tools.items():
             if name not in KEEP: continue
@@ -66,7 +66,7 @@ class DotProductTests(unittest.TestCase):
                 return await make_server().list_tools(),await make_server(include_mutations=True).list_tools()
         preview,local=asyncio.run(run());self.assertEqual(len(preview),19)
         self.assertTrue(all(t.annotations.read_only_hint for t in preview))
-        self.assertEqual(len(local),91);self.assertNotIn('get_profile',{t.name for t in local})
+        self.assertEqual(len(local),92);self.assertNotIn('get_profile',{t.name for t in local})
     def test_distinct_install_and_endpoint_identity(self):
         self.assertEqual(install_mac_control.DEFAULT_ROOT.name,'MacControlDot')
         self.assertEqual(setup_remote_service.LABEL,'org.maccontrol.dot.remote')
