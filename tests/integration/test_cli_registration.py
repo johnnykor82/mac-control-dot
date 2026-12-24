@@ -120,10 +120,75 @@ class CliRegistrationTests(unittest.TestCase):
             "PATH": str(self.home / ".local/bin") + ":/usr/bin:/bin"})
         self.assertEqual(output.strip(), "mclog")
 
-    def test_already_in_path_does_not_mutate_zprofile(self):
+    def test_transient_existing_path_still_persists_login_profile(self):
         result = self.register(path=str(self.home / ".local/bin") + ":/usr/bin")
-        self.assertEqual(result["path"], "already_in_path")
-        self.assertFalse((self.home / ".zprofile").exists())
+        self.assertEqual(result["path"], "added_to_zprofile")
+        self.assertTrue(result["path_current"])
+        self.assertIn(cli.PROFILE_BLOCK,(self.home / ".zprofile").read_text())
+
+    def test_short_and_suffixed_aliases_work_from_clean_login_any_cwd(self):
+        state = self.register()
+        self.assertEqual(state["short_maccontrol"], "registered")
+        self.assertEqual(state["short_mclog"], "registered")
+        self.assertFalse(state["path_current"])
+        env = {**os.environ,"HOME":str(self.home),"ZDOTDIR":str(self.home),"PATH":"/usr/bin:/bin"}
+        for command, expected in (("maccontrol","maccontrol"),("mclog","mclog"),
+                                  ("maccontrol-dot","maccontrol"),("mclog-dot","mclog")):
+            result = subprocess.run(["/bin/zsh","-lc",command],cwd="/",env=env,
+                                    capture_output=True,text=True,check=True)
+            self.assertEqual(result.stdout.strip(), expected)
+        report = cli.inspect(self.root,home=self.home,environ={"PATH":str(self.home/".local/bin")+":/usr/bin:/bin"})
+        self.assertTrue(report["current_short_lookup"]["maccontrol"])
+        self.assertTrue(report["current_short_lookup"]["mclog"])
+        text = "\n".join(cli.guidance(self.root,state,language="ru"))
+        self.assertIn("Для управления Mac Control Dot используйте: maccontrol",text)
+        self.assertIn("Для просмотра активности используйте: mclog",text)
+        self.assertIn('export PATH="$HOME/.local/bin:$PATH"',text)
+        result = cli.unregister(self.root,home=self.home)
+        for key in ("short_maccontrol","short_mclog","maccontrol","mclog"):
+            self.assertEqual(result[key],"removed")
+
+    def test_existing_short_local_conflict_preserved_and_alternatives_reported(self):
+        user_bin = self.home/".local/bin"
+        user_bin.mkdir(parents=True)
+        other = user_bin/"maccontrol"
+        other.write_bytes(b"\x00\xffforeign executable")
+        other.chmod(0o700)
+        state = self.register()
+        self.assertEqual(state["short_maccontrol"],"conflict")
+        self.assertEqual(state["conflicts"]["maccontrol"],str(other))
+        self.assertEqual(state["maccontrol"],"registered")
+        self.assertEqual(state["short_mclog"],"registered")
+        text="\n".join(cli.guidance(self.root,state,language="ru"))
+        self.assertIn("используйте: maccontrol-dot",text)
+        self.assertIn("используйте: mclog",text)
+        self.assertIn(str(other),text)
+        self.assertEqual(other.read_bytes(),b"\x00\xffforeign executable")
+        cli.unregister(self.root,home=self.home)
+        self.assertEqual(other.read_bytes(),b"\x00\xffforeign executable")
+        self.assertIn(cli.PROFILE_BLOCK,(self.home/".zprofile").read_text())
+
+    def test_detect_foreign_executable_elsewhere_on_path_without_shadowing(self):
+        old_bin=self.home/"original-bin";old_bin.mkdir()
+        old=old_bin/"mclog"; old.write_text("#!/bin/sh\necho OLD\n");old.chmod(0o700)
+        state=self.register(path=str(old_bin)+":/usr/bin:/bin")
+        self.assertEqual(state["short_mclog"],"conflict")
+        self.assertEqual(state["conflicts"]["mclog"],str(old))
+        self.assertFalse((self.home/".local/bin/mclog").exists())
+        self.assertEqual(state["mclog"],"registered")
+        self.assertIn("mclog-dot","\n".join(cli.guidance(self.root,state)))
+        self.assertEqual(old.read_text(),"#!/bin/sh\necho OLD\n")
+
+    def test_custom_zdotdir_is_not_modified(self):
+        custom=self.home/"other-profile"; custom.mkdir()
+        profile=custom/".zprofile"; profile.write_text("# custom")
+        state=cli.register(self.root,home=self.home,environ={"PATH":"/usr/bin:/bin","ZDOTDIR":str(custom)})
+        self.assertEqual(state["path"],"profile_custom_location")
+        self.assertEqual(profile.read_text(),"# custom")
+        self.assertFalse((self.home/".zprofile").exists())
+        guidance="\n".join(cli.guidance(self.root,state))
+        self.assertIn(str(self.root/"bin/maccontrol"),guidance)
+        self.assertIn("not configured",guidance)
 
     def test_uninstall_does_not_delete_user_edited_launcher(self):
         self.register()

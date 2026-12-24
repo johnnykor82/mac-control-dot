@@ -256,6 +256,12 @@ def _setup_locked(root, *, input_fn=input, with_gui=True, language=None):
                  "Выберите режим регистрации клиента " + configured["client_registration"].upper() + ". На странице авторизации следуйте инструкции для локального терминала и подтвердите подключение в macOS. Затем вызовите get_profile и system_info в ChatGPT."))
     else:
         print(tr("Sign in through GitHub and check system_info. Never send secrets to chat.", "Войдите через GitHub и проверьте system_info. Секреты в чат не отправляйте."))
+    try:
+        from scripts.setup_cli_commands import inspect as inspect_cli, guidance as cli_guidance
+    except ImportError:
+        from setup_cli_commands import inspect as inspect_cli, guidance as cli_guidance
+    for line in cli_guidance(root, inspect_cli(root), language=language):
+        print(line)
     return {"status": "pending_chatgpt_connection", "public_url": origin,
             "public_oauth_preflight": "passed", "chatgpt_oauth_verified": False}
 

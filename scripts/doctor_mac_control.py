@@ -101,12 +101,18 @@ def collect(root: Path) -> dict:
     except (OSError, RuntimeError, ValueError):
         results["gui"] = _incomplete("gui_helper_unavailable",
                                      "Run the installed bin/maccontrol setup to install and authorize the GUI")
-    from scripts.setup_cli_commands import wrapper
-    cli = Path.home() / ".local/bin/mclog-dot"
-    results["cli"] = _probe(
-        lambda: cli.is_file() and not cli.is_symlink()
-        and cli.read_text() == wrapper(root, "mclog"),
-        "Resolve mclog conflict or run ~/MacControlDot/current/bin/mclog")
+    from scripts.setup_cli_commands import inspect as inspect_cli, guidance as cli_guidance
+    try:
+        cli = inspect_cli(root)
+        ready = all(cli.get("short_" + name) == "already_registered" for name in ("maccontrol", "mclog")) and (
+            cli["path"] == "already_configured" or cli["path_current"])
+        results["cli"] = ({"status": "ready"} if ready else
+                          _incomplete("short_commands_or_path_incomplete",
+                                      "Resolve command conflicts or use the verified installed CLI paths"))
+        results["cli"]["registration"] = cli
+        results["cli"]["commands"] = cli_guidance(root, cli)
+    except (OSError, ValueError, RuntimeError):
+        results["cli"] = _incomplete("probe_failed", "Use the installed bin/maccontrol and bin/mclog directly")
     # Metadata alone does not prove an authenticated OAuth browser login.
     # E9 acceptance explicitly verifies OAuth and records the result.
     results["oauth"] = ({"status": "ready"} if _oauth_acceptance(root)

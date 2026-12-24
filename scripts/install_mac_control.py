@@ -569,15 +569,8 @@ def _install_locked(root: Path, with_gui: bool | None = None,
     except ModuleNotFoundError:
         from setup_cli_commands import register as register_cli
     cli_commands = register_cli(info["root"])
-    if any(value == "conflict" or value == "profile_conflict"
-           for value in cli_commands.values()):
-        print("CLI registration: existing commands or shell profile were preserved; "
-              "inspect cli_commands and use the installed bin/maccontrol and bin/mclog directly.",
-              file=sys.stderr)
-    elif cli_commands.get("path") == "added_to_zprofile":
-        print("CLI commands registered. Open a new Terminal or run: source ~/.zprofile. "
-              "For an existing shell, the installed bin/maccontrol and bin/mclog work without PATH.",
-              file=sys.stderr)
+    # CLI status is reported in the localized completion, not a claim that
+    # a child process can change its calling Terminal's current PATH.
     # PTY needs tmux; the standard install automatically provisions it.
     try:
         from scripts.setup_tmux_dependency import ensure as ensure_tmux
@@ -799,6 +792,16 @@ def main() -> int:
         result = install(args.root, args.with_gui,
                          workspace_requested=args.workspace_root,
                          install_tmux=args.install_tmux)
+    if (args.install or args.update) and isinstance(result.get("cli_commands"), dict):
+        try:
+            from scripts.setup_cli_commands import guidance
+            from scripts.setup_language import detect_language
+        except ModuleNotFoundError:
+            from setup_cli_commands import guidance
+            from setup_language import detect_language
+        for line in guidance(info["root"], result["cli_commands"],
+                             language=selected_language or detect_language()):
+            print(line, file=sys.stderr, flush=True)
     if args.install and result.get("status") == "installed":
         if not sys.stdin.isatty():
             result["guided_setup"] = {"status": "pending_owner_interaction",

@@ -37,11 +37,38 @@ def _regular_owner_file(path: Path) -> bool:
     )
 
 
+def _owned_wrapper(path: Path, expected: str) -> bool:
+    try:
+        return (_regular_owner_file(path) and path.stat().st_size <= 4096
+                and path.read_text(encoding="utf-8") == expected)
+    except (OSError, UnicodeError):
+        return False
+
+
+def _other_path_command(name: str, user_bin: Path, environ: dict,
+                        *, standard_paths: bool) -> str | None:
+    """Do not shadow an existing executable from another installation.
+
+    The installer's PATH can be smaller than a new macOS login shell's;
+    inspect standard system/Homebrew paths as well for a real installation.
+    Explicit synthetic environments keep tests deterministic.
+    """
+    entries = environ.get("PATH", "").split(os.pathsep)
+    if standard_paths:
+        entries += ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    target = user_bin / name
+    for entry in dict.fromkeys(entries):
+        candidate = (Path(entry or ".") / name).absolute()
+        if candidate == target:
+            continue
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return None
+
+
 def _ensure_wrapper(path: Path, expected: str) -> str:
     if path.exists() or path.is_symlink():
-        if not _regular_owner_file(path):
-            return "conflict"
-        if path.read_text(encoding="utf-8") != expected:
+        if not _owned_wrapper(path, expected):
             return "conflict"
         path.chmod(0o700)
         return "already_registered"
@@ -62,13 +89,19 @@ def _ensure_wrapper(path: Path, expected: str) -> str:
 
 
 def _ensure_profile(user_home: Path, user_bin: Path, environ: dict) -> str:
-    if str(user_bin) in environ.get("PATH", "").split(os.pathsep):
-        return "already_in_path"
+    # Current PATH is not persistent: an installer subprocess cannot update
+    # its caller's shell, and a previous export might disappear next login.
+    zdot = environ.get("ZDOTDIR")
+    if zdot and Path(zdot).expanduser().absolute() != user_home:
+        return "profile_custom_location"
     profile = user_home / ".zprofile"
     if profile.exists() or profile.is_symlink():
         if not _regular_owner_file(profile):
             return "profile_conflict"
-        existing = profile.read_text(encoding="utf-8")
+        try:
+            existing = profile.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            return "profile_conflict"
         if START in existing or END in existing:
             return "already_configured" if PROFILE_BLOCK in existing else "profile_conflict"
     else:
@@ -83,25 +116,124 @@ def _ensure_profile(user_home: Path, user_bin: Path, environ: dict) -> str:
     return "added_to_zprofile"
 
 
+def _commands(user_bin: Path):
+    # Existing keys remain compatible; short_* reports the newly preferred names.
+    return (("mclog", user_bin / "mclog-dot", "mclog"),
+            ("maccontrol", user_bin / "maccontrol-dot", "maccontrol"),
+            ("short_mclog", user_bin / "mclog", "mclog"),
+            ("short_maccontrol", user_bin / "maccontrol", "maccontrol"))
+
+
 def register(root: Path, *, home: Path | None = None,
              environ: dict | None = None) -> dict:
     root = root.expanduser().resolve()
     home = (home or Path.home()).expanduser().resolve()
     user_bin = home / ".local/bin"
+    env = os.environ if environ is None else environ
     status = {}
-    # root/bin/mclog is the explicit fallback even when ~/.local/bin conflicts.
+    conflicts = {}
     status["root_mclog"] = _ensure_wrapper(root / "bin/mclog", wrapper(root, "mclog"))
     if user_bin.is_symlink() or (user_bin.exists() and (not user_bin.is_dir()
             or user_bin.stat().st_uid != os.getuid())):
-        return {**status, "mclog": "conflict", "maccontrol": "conflict",
-                "path": "user_bin_conflict"}
-    for name in ("mclog", "maccontrol"):
-        status[name] = _ensure_wrapper(user_bin / (name + "-dot"), wrapper(root, name))
-    status["path"] = _ensure_profile(home, user_bin, environ or os.environ)
-    if status["mclog"] == "conflict":
+        return {**status, **{key: "conflict" for key, _, _ in _commands(user_bin)},
+                "path": "user_bin_conflict", "path_current": False,
+                "conflicts": {"user_bin": str(user_bin)}}
+    for key, path, command in _commands(user_bin):
+        other = _other_path_command(path.name, user_bin, env, standard_paths=environ is None)
+        if other is not None:
+            status[key] = "conflict"
+            conflicts[path.name] = other
+            continue
+        status[key] = _ensure_wrapper(path, wrapper(root, command))
+        if status[key] == "conflict":
+            conflicts[path.name] = str(path)
+    status["path"] = _ensure_profile(home, user_bin, env)
+    status["path_current"] = str(user_bin) in env.get("PATH", "").split(os.pathsep)
+    status["conflicts"] = conflicts
+    if status["mclog"] == "conflict" and conflicts.get("mclog-dot") == str(user_bin / "mclog-dot"):
         status["mclog_resolution"] = resolve_mclog_conflict(root, home=home)
     return status
 
+
+def inspect(root: Path, *, home: Path | None = None,
+            environ: dict | None = None) -> dict:
+    """Read-only check of owned wrappers, conflicting names and shell PATH."""
+    root = root.expanduser().resolve()
+    home = (home or Path.home()).expanduser().resolve()
+    env = os.environ if environ is None else environ
+    user_bin = home / ".local/bin"
+    status = {"root_mclog": "already_registered" if _owned_wrapper(root / "bin/mclog", wrapper(root, "mclog"))
+              and os.access(root / "bin/mclog", os.X_OK) else "missing"}
+    conflicts = {}
+    status["path_current"] = str(user_bin) in env.get("PATH", "").split(os.pathsep)
+    if user_bin.is_symlink() or (user_bin.exists() and (not user_bin.is_dir()
+            or user_bin.stat().st_uid != os.getuid())):
+        return {**status, **{key: "conflict" for key, _, _ in _commands(user_bin)},
+                "path": "user_bin_conflict", "path_current": False,
+                "conflicts": {"user_bin": str(user_bin)},
+                "current_short_lookup": {"maccontrol": False, "mclog": False}}
+    for key, path, command in _commands(user_bin):
+        other = _other_path_command(path.name, user_bin, env, standard_paths=environ is None)
+        if other is not None:
+            status[key] = "conflict"
+            conflicts[path.name] = other
+        elif _owned_wrapper(path, wrapper(root, command)) and os.access(path, os.X_OK):
+            status[key] = "already_registered"
+        elif path.exists() or path.is_symlink():
+            status[key] = "conflict"
+            conflicts[path.name] = str(path)
+        else:
+            status[key] = "missing"
+    status["conflicts"] = conflicts
+    profile = home / ".zprofile"
+    status["path"] = "missing_profile"
+    try:
+        zdot = env.get("ZDOTDIR")
+        if zdot and Path(zdot).expanduser().absolute() != home:
+            status["path"] = "profile_custom_location"
+        elif _regular_owner_file(profile) and PROFILE_BLOCK in profile.read_text(encoding="utf-8"):
+            status["path"] = "already_configured"
+        elif profile.exists() or profile.is_symlink():
+            status["path"] = "profile_conflict"
+    except (OSError, UnicodeError):
+        if profile.exists() or profile.is_symlink():
+            status["path"] = "profile_conflict"
+    # No other executable in the inspected PATH can conflict with a ready
+    # short alias. This is not a claim about custom shell functions.
+    status["current_short_lookup"] = {
+        cmd: status["path_current"] and status["short_" + cmd] == "already_registered"
+        for cmd in ("maccontrol", "mclog")
+    }
+    return status
+
+
+def guidance(root: Path, status: dict, *, language: str = "en") -> list[str]:
+    """Truthful final instructions; prefer short names only when owned."""
+    tr = lambda en, ru: ru if language == "ru" else en
+    owned = {"registered", "already_registered"}
+    configured = status.get("path") in {"added_to_zprofile", "already_configured"}
+    # A custom or conflicting startup file is never silently overwritten.
+    short_names = []
+    for command in ("maccontrol", "mclog"):
+        if status.get("short_" + command) in owned and (configured or status.get("path_current")):
+            short_names.append(command)
+        elif status.get(command) in owned and (configured or status.get("path_current")):
+            short_names.append(command + "-dot")
+        else:
+            short_names.append(shlex.quote(str(root / "bin" / command)))
+    lines = [tr("To manage Mac Control Dot, use: ", "Для управления Mac Control Dot используйте: ") + short_names[0],
+             tr("To view activity, use: ", "Для просмотра активности используйте: ") + short_names[1]]
+    for cmd, conflict in status.get("conflicts", {}).items():
+        lines.append(tr("Command conflict preserved (not overwritten or shadowed): ",
+                        "Существующая команда сохранена (не заменена и не перекрыта): ") + cmd + " — " + conflict)
+    if configured:
+        lines.append(tr("For this already-open Terminal/tmux, run the following command first, or open a new login Terminal:",
+                        "Для уже открытого Terminal/tmux сначала выполните эту команду либо откройте новый Terminal:"))
+        lines.append('export PATH="$HOME/.local/bin:$PATH"')
+    elif not status.get("path_current"):
+        lines.append(tr("The shell startup profile was not configured; use the explicit installed paths above.",
+                        "Профиль запуска оболочки не настроен; используйте указанные прямые пути к установленным командам."))
+    return lines
 
 
 def resolve_mclog_conflict(root: Path, *, home: Path | None = None,
@@ -115,7 +247,7 @@ def resolve_mclog_conflict(root: Path, *, home: Path | None = None,
     if not (current.exists() or current.is_symlink()):
         return {"status": "no_conflict", "new": str(current)}
     if current.is_file() and not current.is_symlink():
-        if _regular_owner_file(current) and current.read_text(encoding="utf-8") == expected:
+        if _owned_wrapper(current, expected):
             return {"status": "already_registered", "new": str(current)}
     if not approved:
         return {"status": "approval_required", "old": str(current),
@@ -139,14 +271,9 @@ def unregister(root: Path, *, home: Path | None = None) -> dict:
     root = root.expanduser().resolve()
     home = (home or Path.home()).expanduser().resolve()
     status = {}
-    for name, path in (
-        ("mclog", home / ".local/bin/mclog-dot"),
-        ("maccontrol", home / ".local/bin/maccontrol-dot"),
-        ("root_mclog", root / "bin/mclog"),
-    ):
-        expected = wrapper(root, "mclog" if name == "root_mclog" else name)
-        if path.is_file() and not path.is_symlink() and _regular_owner_file(path) and (
-                path.read_text(encoding="utf-8") == expected):
+    user_bin = home / ".local/bin"
+    for name, path, command in (*_commands(user_bin), ("root_mclog", root / "bin/mclog", "mclog")):
+        if _owned_wrapper(path, wrapper(root, command)):
             path.unlink()
             status[name] = "removed"
         else:
@@ -156,7 +283,7 @@ def unregister(root: Path, *, home: Path | None = None) -> dict:
     # or unverified entries remain, nor when this uninstall did not remove
     # any owned local alias. root/bin/mclog alone is not PATH registration.
     user_bin = home / ".local/bin"
-    removed_local = any(status[name] == "removed" for name in ("mclog", "maccontrol"))
+    removed_local = any(status[key] == "removed" for key, _, _ in _commands(user_bin))
     empty_local = False
     if removed_local and user_bin.is_dir() and not user_bin.is_symlink():
         try:
