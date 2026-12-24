@@ -149,6 +149,15 @@ def main(argv=None):
     commands.add_parser("doctor", help="Read-only complete readiness report (JSON)")
     commands.add_parser("setup", help="Resume interactive configuration and privacy permissions")
     commands.add_parser("rollback")
+    auth = commands.add_parser("auth", help="Local owner OAuth management")
+    auth_actions = auth.add_subparsers(dest="auth_action", required=True)
+    auth_setup = auth_actions.add_parser("configure")
+    auth_setup.add_argument("--public-url", required=True)
+    auth_setup.add_argument("--client-registration", choices=("dcr", "cimd"), default="dcr")
+    auth_actions.add_parser("status")
+    auth_actions.add_parser("pair").add_argument("selector")
+    auth_actions.add_parser("revoke").add_argument("selector")
+    auth_actions.add_parser("reset")
     releases = commands.add_parser("releases", help="Inspect or prune unused installer releases")
     releases_actions = releases.add_subparsers(dest="releases_action", required=True)
     cleanup = releases_actions.add_parser("cleanup", help="Preview cleanup; --yes applies deletions")
@@ -192,6 +201,15 @@ def main(argv=None):
                                    confirmed=args.yes))
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return 0
+    if args.command == "auth":
+        # Owner commands are not MCP tools, no passwords or tokens in arguments.
+        from scripts.setup_local_oauth import main as auth_main
+        options = ["--root", str(root), args.auth_action]
+        if args.auth_action == "configure":
+            options += ["--public-url", args.public_url, "--client-registration", args.client_registration]
+        elif args.auth_action in ("pair", "revoke"):
+            options.append(args.selector)
+        return auth_main(options)
     if args.command == "doctor":
         from scripts.doctor_mac_control import collect
         print(json.dumps(collect(root), ensure_ascii=False, indent=2))

@@ -13,13 +13,15 @@ import urllib.request
 try:
     from scripts.setup_language import choose_language, detect_language, text
     from scripts.setup_network import guided_network, enable_funnel, funnel_tls_diagnostics
-    from scripts.setup_github_oauth import check as oauth_check, configure as oauth_configure
-    from scripts.setup_github_oauth import guide as oauth_guide, probe as oauth_probe
+    from scripts.setup_oauth import check as oauth_check, probe as oauth_probe
+    from scripts.setup_github_oauth import configure as oauth_configure, guide as oauth_guide
+    from scripts.setup_local_oauth import configure as local_oauth_configure
 except ImportError:
     from setup_language import choose_language, detect_language, text
     from setup_network import guided_network, enable_funnel, funnel_tls_diagnostics
-    from setup_github_oauth import check as oauth_check, configure as oauth_configure
-    from setup_github_oauth import guide as oauth_guide, probe as oauth_probe
+    from setup_oauth import check as oauth_check, probe as oauth_probe
+    from setup_github_oauth import configure as oauth_configure, guide as oauth_guide
+    from setup_local_oauth import configure as local_oauth_configure
 
 
 def ensure_remote_service(root):
@@ -202,12 +204,22 @@ def _setup_locked(root, *, input_fn=input, with_gui=True, language=None):
     try:
         configured = oauth_check(root)
     except FileNotFoundError:
-        oauth_guide(origin, None, language)
-        answer = input_fn(tr("Create the GitHub OAuth App using the guide. Enter to continue, S to defer: ", "Создайте GitHub OAuth App по инструкции. Enter — продолжить, S — отложить: ")).strip().lower()
-        if answer in ("s", "skip", "q"):
-            return {"status": "pending_github_oauth", "public_url": origin, "next": "Run --setup to continue"}
-        login = input_fn(tr("GitHub username (Enter if gh auth login is already complete): ", "Имя пользователя GitHub (Enter, если уже выполнен gh auth login): ")).strip() or None
-        configured = oauth_configure(root, origin, login, input_fn=input_fn, language=language)
+        choice = input_fn(tr("OAuth: Enter for local (DCR), C for local CIMD, G for legacy GitHub, S to defer: ",
+                             "OAuth: Enter — локальный (DCR), C — локальный CIMD, G — старый GitHub, S — отложить: ")).strip().lower()
+        if choice in ("s", "skip", "q"):
+            return {"status": "pending_oauth", "public_url": origin, "next": "Run --setup to continue"}
+        if choice == "g":
+            oauth_guide(origin, None, language)
+            answer = input_fn(tr("Create the GitHub OAuth App using the guide. Enter to continue, S to defer: ", "Создайте GitHub OAuth App по инструкции. Enter — продолжить, S — отложить: ")).strip().lower()
+            if answer in ("s", "skip", "q"):
+                return {"status": "pending_github_oauth", "public_url": origin, "next": "Run --setup to continue"}
+            login = input_fn(tr("GitHub username (Enter if gh auth login is already complete): ", "Имя пользователя GitHub (Enter, если уже выполнен gh auth login): ")).strip() or None
+            configured = oauth_configure(root, origin, login, input_fn=input_fn, language=language)
+        elif choice in ("", "c"):
+            configured = local_oauth_configure(root, origin, input_fn=input_fn,
+                                               client_registration="cimd" if choice == "c" else "dcr")
+        else:
+            return {"status": "pending_oauth", "public_url": origin, "next": "Run --setup to continue"}
     if configured.get("public_url", "").rstrip("/") != origin:
         return {"status": "oauth_origin_mismatch", "next": "Review existing OAuth configuration; no overwrite"}
     ensure_remote_service(root)
@@ -230,7 +242,11 @@ def _setup_locked(root, *, input_fn=input, with_gui=True, language=None):
         return result
     print(tr("On the ChatGPT website, open Plugins → + → Add custom MCP server.", "На сайте ChatGPT откройте Плагины → + → Добавить пользовательский MCP-сервер."))
     print(tr("Select OAuth and set Server URL: ", "Выберите OAuth и укажите URL сервера: ") + origin + "/mcp")
-    print(tr("Sign in through GitHub and check system_info. Never send secrets to chat.", "Войдите через GitHub и проверьте system_info. Секреты в чат не отправляйте."))
+    if configured.get("provider") == "local":
+        print(tr("Select the " + configured["client_registration"].upper() + " client registration mode. Open the authorization page and follow its local Terminal pairing instructions; approve using macOS. Then call get_profile and system_info in ChatGPT.",
+                 "Выберите режим регистрации клиента " + configured["client_registration"].upper() + ". На странице авторизации следуйте инструкции для локального терминала и подтвердите подключение в macOS. Затем вызовите get_profile и system_info в ChatGPT."))
+    else:
+        print(tr("Sign in through GitHub and check system_info. Never send secrets to chat.", "Войдите через GitHub и проверьте system_info. Секреты в чат не отправляйте."))
     return {"status": "pending_chatgpt_connection", "public_url": origin,
             "public_oauth_preflight": "passed", "chatgpt_oauth_verified": False}
 

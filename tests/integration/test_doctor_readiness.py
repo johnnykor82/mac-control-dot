@@ -26,7 +26,7 @@ class DoctorReadinessTests(unittest.TestCase):
                 self.assertEqual(result["components"][missing]["reason"], "missing_dependency")
 
     def test_oauth_acceptance_bound_to_current_release_and_endpoint(self):
-        from scripts import setup_github_oauth
+        from scripts import setup_oauth
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "data").mkdir()
@@ -39,7 +39,7 @@ class DoctorReadinessTests(unittest.TestCase):
                       "release": str(release.resolve())}
             marker.write_text(json.dumps(record))
             marker.chmod(0o600)
-            with patch.object(setup_github_oauth, "check",
+            with patch.object(setup_oauth, "check",
                               return_value={"public_url": "https://mcp.example.test"}):
                 self.assertTrue(doctor._oauth_acceptance(root))
                 record["endpoint"] = "https://wrong.example.test/mcp"

@@ -41,8 +41,10 @@ class RemoteHTTPTests(unittest.TestCase):
         kwargs = run.call_args.kwargs
         self.assertEqual(kwargs["host"], "127.0.0.1")
         self.assertIs(kwargs["host_origin_protection"], True)
+        # Server-only Uvicorn options are not ASGI app construction arguments.
+        self.assertEqual(kwargs.get("uvicorn_config"), {"access_log": False})
         app_options = {key: value for key, value in kwargs.items()
-                       if key not in ("host", "port", "show_banner")}
+                       if key not in ("host", "port", "show_banner", "uvicorn_config")}
         app = server.http_app(**app_options)
 
         async def loopback_backend(scope, receive, send):

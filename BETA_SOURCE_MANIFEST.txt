@@ -1,6 +1,6 @@
 BETA SOURCE INVENTORY — independent macOS acceptance pending.
 Source project: mac-control-dot
-Included files: 252
+Included files: 265
 
 .github/workflows/source-tests.yml
 .gitignore
@@ -31,6 +31,8 @@ docs/DOT-MACOS-ACCEPTANCE.md
 docs/DOT-PLAN.md
 docs/GITHUB_OAUTH_SETUP.md
 docs/INSTALL_CONTENTS.md
+docs/LOCAL_OAUTH_SETUP.md
+docs/LOCAL_OAUTH_SPEC.md
 docs/MCLOG.md
 docs/NATIVE_GUI.md
 docs/PUBLIC_RELEASE_GATES.md
@@ -60,6 +62,7 @@ scripts/gui_clipboard_paste.swift
 scripts/guided_setup.py
 scripts/install_mac_control.py
 scripts/install_manifest.txt
+scripts/local_oauth_keychain.swift
 scripts/m8ven_safe_smoke.py
 scripts/mac_control_smoke.py
 scripts/maccontrol_manager.py
@@ -76,7 +79,9 @@ scripts/setup_cli_commands.py
 scripts/setup_github_oauth.py
 scripts/setup_gui_dependency.py
 scripts/setup_language.py
+scripts/setup_local_oauth.py
 scripts/setup_network.py
+scripts/setup_oauth.py
 scripts/setup_remote_service.py
 scripts/setup_tailscale.py
 scripts/setup_tmux_dependency.py
@@ -139,6 +144,9 @@ src/mac_control/legacy_handlers/ssh_file_remote.py
 src/mac_control/legacy_handlers/ssh_file_transfer.py
 src/mac_control/legacy_handlers/ssh_manage_ops.py
 src/mac_control/legacy_handlers/system_ops.py
+src/mac_control/local_oauth.py
+src/mac_control/local_oauth_keychain.py
+src/mac_control/local_oauth_store.py
 src/mac_control/maintenance_ops.py
 src/mac_control/mandatory_audit_context.py
 src/mac_control/operations.py
@@ -154,6 +162,7 @@ src/mac_control/workspace_config.py
 src/mac_control/workspace_policy.py
 tests/__init__.py
 tests/fixtures/installer_acceptance_matrix.json
+tests/fixtures/local_oauth_keychain_test.swift.part
 tests/integration/__init__.py
 tests/integration/test_argument_guidance.py
 tests/integration/test_attachment_import.py
@@ -194,6 +203,10 @@ tests/integration/test_installer_acceptance_matrix.py
 tests/integration/test_installer_managed_python.py
 tests/integration/test_installer_required_tmux.py
 tests/integration/test_link_id_boundary_fr025.py
+tests/integration/test_local_oauth.py
+tests/integration/test_local_oauth_cimd.py
+tests/integration/test_local_oauth_keychain_native.py
+tests/integration/test_local_oauth_setup.py
 tests/integration/test_m8ven_gui_screenshot_memory.py
 tests/integration/test_m8ven_safe_smoke.py
 tests/integration/test_m8ven_tool_annotations.py

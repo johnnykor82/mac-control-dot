@@ -35,7 +35,7 @@ def make_server(*, include_mutations: bool = False, auth=None) -> FastMCP:
     if auth is not None:
         # Authenticated remote service only. Never claim an account identity
         # for local unauthenticated/stdio tools.
-        account_profile.register(mcp)
+        account_profile.register(mcp, local=getattr(auth, "local_owner_provider", False) is True)
     register_preview_operations(mcp, include_mutations=include_mutations)
     if include_mutations:
         workspace_policy.register(mcp)
@@ -74,7 +74,7 @@ def main() -> None:
             # Operational routes are mounted under /maccontrol. Discovery
             # metadata has narrow, distinct root-level routes per RFC 8414.
             app = create_remote_app(server, str(auth.base_url), **http_options)
-            uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+            uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning", access_log=False)
             return
     else:
         server = make_server()
@@ -85,6 +85,7 @@ def main() -> None:
         path="/mcp",
         show_banner=False,
         host_origin_protection=True,
+        uvicorn_config={"access_log": False},
         **http_options,
     )
 

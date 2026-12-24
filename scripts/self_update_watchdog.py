@@ -54,7 +54,7 @@ def _owned_running(root: Path) -> bool:
 
 def _endpoint_responds(root: Path) -> bool:
     try:
-        from scripts.setup_github_oauth import check
+        from scripts.setup_oauth import check
         from scripts.setup_remote_service import _endpoint_ready
         endpoint = check(root)["public_url"]
         return _endpoint_ready(endpoint)

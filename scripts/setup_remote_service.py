@@ -23,9 +23,9 @@ import urllib.error
 import urllib.request
 
 try:
-    from .setup_github_oauth import check as check_oauth
+    from .setup_oauth import check as check_oauth
 except ImportError:
-    from setup_github_oauth import check as check_oauth
+    from setup_oauth import check as check_oauth
 
 DEFAULT_ROOT = Path.home() / "MacControlDot"
 LABEL = "org.maccontrol.dot.remote"
@@ -302,7 +302,7 @@ def _ensure(root: Path, launch_agents: Path | None, *, require_installed: bool) 
         "domain": "gui/" + str(os.getuid()), "listen": "127.0.0.1:3211",
         "created_plist": not installed, "run_at_login": True,
         "authenticated_endpoint_verified": True,
-        "github_oauth_login_verified": False,
+        "github_oauth_login_verified": False, "oauth_login_verified": False,
         "public_endpoint_published": False,
     }
 

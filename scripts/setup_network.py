@@ -22,13 +22,13 @@ try:
     from .setup_language import detect_language, text
     from . import setup_tailscale
     from .release_preflight import inspect
-    from .setup_github_oauth import check as check_oauth, public_origin
+    from .setup_oauth import check as check_oauth, public_origin, owner_identity
     from .shared_funnel_routes import choose, analyze, backend_for, compare_preserved
 except ImportError:  # Allow direct execution: python scripts/setup_network.py
     from setup_language import detect_language, text
     import setup_tailscale
     from release_preflight import inspect
-    from setup_github_oauth import check as check_oauth, public_origin
+    from setup_oauth import check as check_oauth, public_origin, owner_identity
     from shared_funnel_routes import choose, analyze, backend_for, compare_preserved
 
 DEFAULT_ROOT = Path.home() / "MacControlDot"
@@ -403,7 +403,7 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
         print(text(language, 'The existing Funnel route exactly matches Mac Control; it will be reused without replacement.', 'Существующий маршрут Funnel точно соответствует Mac Control; он будет использован без замены.'))
     print(text(language, 'The Tailscale client is running and its assigned IP was found on a local interface.', 'Клиент Tailscale работает, его назначенный IP найден на локальном интерфейсе.'))
     print(text(language, 'This does not prove internet reachability: public HTTPS is checked later from an external network.', 'Это не доказывает доступность из интернета: публичный HTTPS проверяется позже из внешней сети.'))
-    print(text(language, 'Next, configure GitHub OAuth for this URL:', 'Далее настройте GitHub OAuth для адреса:'))
+    print(text(language, 'Next, configure local owner OAuth (or existing GitHub OAuth) for this URL:', 'Далее настройте локальный OAuth владельца (или существующий GitHub OAuth) для адреса:'))
     origin = existing.get("public_url") or "https://" + state["device_dns_name"]
     print(origin)
     print(text(language, 'Your Tailscale network may require MagicDNS, HTTPS and owner authorization for Funnel.', 'В вашей сети Tailscale могут потребоваться MagicDNS, HTTPS и разрешение владельца на Funnel.'))
@@ -439,7 +439,7 @@ def diagnose(*, network: bool = False) -> dict:
             "Owner authorization for funnel node attribute",
             "Existing Mac Control remote OAuth configuration and anonymous 401",
             "Explicit owner approval before opening a public HTTPS endpoint",
-            "External-client test of HTTPS and real GitHub OAuth",
+            "External-client test of HTTPS and real owner OAuth",
         ],
     }
 
@@ -456,14 +456,14 @@ def guide(*, language: str = "en") -> None:
     print(text(language, '   Existing VPN connections, routes and Exit Node selections are untouched.', '   Существующие VPN, маршруты и выбор Exit Node не изменяются.'))
     print(text(language, '4. Enable MagicDNS / HTTPS and Funnel for this device in your tailnet.', '4. Включите MagicDNS / HTTPS и Funnel для этого устройства в вашей сети Tailscale.'))
     print(text(language, '   Tailscale prompts for web approval as needed (owner performs login).', '   При необходимости Tailscale запросит подтверждение в браузере (владелец входит сам).'))
-    print(text(language, '5. Configure your own GitHub OAuth App in Mac Control using the resulting', '5. Настройте своё приложение GitHub OAuth в Mac Control для полученного адреса:'))
+    print(text(language, '5. Configure local owner OAuth (or existing GitHub OAuth) in Mac Control using the resulting', '5. Настройте локальный OAuth владельца (или существующий GitHub OAuth) в Mac Control для адреса:'))
     print(text(language, '   HTTPS origin: https://YOUR-DEVICE.YOUR-TAILNET.ts.net', '   HTTPS-адрес: https://YOUR-DEVICE.YOUR-TAILNET.ts.net'))
     print(text(language, '   callback: https://YOUR-DEVICE.YOUR-TAILNET.ts.net/auth/callback', '   Адрес возврата: https://YOUR-DEVICE.YOUR-TAILNET.ts.net/auth/callback'))
     print(text(language, "6. Start Mac Control's AUTHENTICATED loopback service on 127.0.0.1:3211.", '6. Запустите локальный сервис Mac Control С АВТОРИЗАЦИЕЙ на 127.0.0.1:3211.'))
     print(text(language, '7. Confirm unauthenticated /mcp requests return HTTP 401.', '7. Убедитесь, что запросы к /mcp без авторизации возвращают HTTP 401.'))
     print(text(language, "8. Run this guide's --enable-funnel with explicit owner consent.", '8. Запустите этот скрипт с --enable-funnel и явным подтверждением владельца.'))
     print(text(language, '   Underlying Tailscale CLI command: tailscale funnel --bg 3211', '   Используемая команда Tailscale CLI: tailscale funnel --bg 3211'))
-    print(text(language, '9. Check tailscale funnel status, external HTTPS and actual GitHub OAuth.', '9. Проверьте tailscale funnel status, HTTPS из внешней сети и вход через GitHub OAuth.'))
+    print(text(language, '9. Check tailscale funnel status, external HTTPS and actual owner OAuth.', '9. Проверьте tailscale funnel status, HTTPS из внешней сети и вход владельца через OAuth.'))
     print(text(language, '   Tailscale Serve is tailnet-only; Funnel is public HTTPS.', '   Tailscale Serve доступен только в сети Tailscale; Funnel предоставляет публичный HTTPS.'))
     print(text(language, '   DO NOT expose the unauthenticated DEV preview port 3111.', '   НЕ открывайте доступ к порту DEV-просмотра 3111 без авторизации.'))
     print(text(language, 'Docs: https://tailscale.com/docs/features/tailscale-funnel', 'Документация: https://tailscale.com/docs/features/tailscale-funnel'))
@@ -583,7 +583,7 @@ def _enable_shared_funnel(executable: str, hostname: str, prefix: str,
         raise RuntimeError("Shared Funnel route is unsafe: " + snapshot.get("reason", "unknown"))
     report = {"public_url": desired, "port": PORT,
               "external_connectivity_verified": False,
-              "github_oauth_login_verified": False}
+              "github_oauth_login_verified": False, "oauth_login_verified": False}
     if snapshot["status"] == "shared_matching":
         return {**report, "status": "existing_shared_funnel_reused"}
     if not sys.stdin.isatty():
@@ -595,7 +595,7 @@ def _enable_shared_funnel(executable: str, hostname: str, prefix: str,
         raise RuntimeError("Owner did not approve shared Funnel publication")
     verified = _oauth_guard(root, language=language)
     if (verified["public_url"].rstrip("/") != desired or
-            set(verified["allowed_github_ids"]) != set(configured["allowed_github_ids"])):
+            owner_identity(verified) != owner_identity(configured)):
         raise RuntimeError("OAuth configuration changed before publication")
     current = publication_state(executable, hostname, language=language, prefix=prefix)
     if (current["status"] not in ("shared_available", "shared_partial", "shared_matching")
@@ -678,7 +678,7 @@ def enable_funnel(root: Path, *, input_fn=input, language: str = "ru") -> dict:
                                      configured, input_fn=input_fn, language=language)
     expected = "https://" + hostname
     if configured["public_url"].rstrip("/") != expected:
-        raise RuntimeError(text(language, 'The GitHub OAuth HTTPS URL does not match the Tailscale device URL', 'HTTPS-адрес в настройках GitHub OAuth не совпадает с адресом устройства Tailscale'))
+        raise RuntimeError(text(language, 'The OAuth HTTPS URL does not match the Tailscale device URL', 'HTTPS-адрес в настройках OAuth не совпадает с адресом устройства Tailscale'))
     existing = publication_state(executable, hostname, language=language)
     if existing["status"] not in ("empty", "existing_matching"):
         raise RuntimeError(text(language, 'Refusing to change the existing Funnel/Serve configuration: ', 'Отказ от изменения существующей конфигурации Funnel/Serve: ') + existing["reason"])
@@ -686,7 +686,7 @@ def enable_funnel(root: Path, *, input_fn=input, language: str = "ru") -> dict:
         "public_url": expected,
         "port": PORT,
         "external_connectivity_verified": False,
-        "github_oauth_login_verified": False,
+        "github_oauth_login_verified": False, "oauth_login_verified": False,
         "next": text(language, 'Check tailscale funnel status and public OAuth from an external MCP client', 'Проверьте tailscale funnel status и публичный OAuth из внешнего MCP-клиента'),
     }
     if existing["status"] == "existing_matching":
@@ -695,12 +695,12 @@ def enable_funnel(root: Path, *, input_fn=input, language: str = "ru") -> dict:
         raise RuntimeError(text(language, 'Interactive owner confirmation in Terminal is required', 'Нужно интерактивное подтверждение владельца в Терминале'))
     print(text(language, 'WARNING: Funnel will publish the authenticated Mac Control HTTP service on the internet.', 'ВНИМАНИЕ: Funnel опубликует в интернете HTTP-сервис Mac Control, защищённый авторизацией.'))
     print(text(language, 'Public HTTPS URL:', 'Публичный HTTPS-адрес:'), expected)
-    print(text(language, 'Allowed account IDs:', 'ID разрешённых учётных записей:'), ", ".join(configured["allowed_github_ids"]))
+    print(text(language, 'Allowed account IDs:', 'ID разрешённых учётных записей:'), ", ".join(owner_identity(configured)[1]))
     if input_fn(text(language, 'Enter PUBLISH to enable public HTTPS through Funnel on this Mac: ', 'Введите PUBLISH, чтобы включить публичный HTTPS через Funnel на этом Mac: ')) != "PUBLISH":
         raise RuntimeError(text(language, 'The owner did not confirm internet publication', 'Владелец не подтвердил публикацию в интернете'))
     current_oauth = _oauth_guard(root, language=language)
     if (current_oauth["public_url"].rstrip("/") != expected or
-            set(current_oauth["allowed_github_ids"]) != set(configured["allowed_github_ids"])):
+            owner_identity(current_oauth) != owner_identity(configured)):
         raise RuntimeError(text(language, 'The OAuth origin or allowed owners changed while waiting; publication is blocked', 'OAuth origin или разрешённые владельцы изменились за время ожидания; публикация запрещена'))
     # The owner may spend time reviewing; do not overwrite routes created then.
     current = publication_state(executable, hostname, language=language)

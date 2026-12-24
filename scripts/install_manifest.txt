@@ -20,6 +20,8 @@ docs/DOT-MACOS-ACCEPTANCE.md
 docs/DOT-PLAN.md
 docs/GITHUB_OAUTH_SETUP.md
 docs/INSTALL_CONTENTS.md
+docs/LOCAL_OAUTH_SETUP.md
+docs/LOCAL_OAUTH_SPEC.md
 docs/MCLOG.md
 docs/NATIVE_GUI.md
 docs/PUBLIC_RELEASE_GATES.md
@@ -45,6 +47,7 @@ scripts/gui_clipboard_paste.swift
 scripts/guided_setup.py
 scripts/install_mac_control.py
 scripts/install_manifest.txt
+scripts/local_oauth_keychain.swift
 scripts/m8ven_safe_smoke.py
 scripts/mac_control_smoke.py
 scripts/maccontrol_manager.py
@@ -58,7 +61,9 @@ scripts/setup_cli_commands.py
 scripts/setup_github_oauth.py
 scripts/setup_gui_dependency.py
 scripts/setup_language.py
+scripts/setup_local_oauth.py
 scripts/setup_network.py
+scripts/setup_oauth.py
 scripts/setup_remote_service.py
 scripts/setup_tailscale.py
 scripts/setup_tmux_dependency.py
@@ -93,6 +98,9 @@ src/mac_control/legacy_handlers/ssh_file_remote.py
 src/mac_control/legacy_handlers/ssh_file_transfer.py
 src/mac_control/legacy_handlers/ssh_manage_ops.py
 src/mac_control/legacy_handlers/system_ops.py
+src/mac_control/local_oauth.py
+src/mac_control/local_oauth_keychain.py
+src/mac_control/local_oauth_store.py
 src/mac_control/maintenance_ops.py
 src/mac_control/mandatory_audit_context.py
 src/mac_control/operations.py

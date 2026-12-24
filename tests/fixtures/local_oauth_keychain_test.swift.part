@@ -1,0 +1,66 @@
+
+func openTest(_ path: String) throws -> SecKeychain {
+    var chain: SecKeychain?
+    guard path.withCString({ SecKeychainOpen($0, &chain) }) == errSecSuccess,
+          let c = chain else { throw AuthFailure.keychain }
+    return c
+}
+func unlockTest(_ chain: SecKeychain, _ password: Data) -> OSStatus {
+    password.withUnsafeBytes { bytes in SecKeychainUnlock(chain, UInt32(bytes.count), bytes.baseAddress, true) }
+}
+func child() throws {
+    let args = CommandLine.arguments
+    guard args.count == 4 else { throw AuthFailure.invalid }
+    let path=args[2], id=args[3]
+    let password=FileHandle.standardInput.readData(ofLength:128)
+    let chain=try openTest(path)
+    guard SecKeychainSetUserInteractionAllowed(false) == errSecSuccess,
+          unlockTest(chain,password) == errSecSuccess else { throw AuthFailure.keychain }
+    guard let key=try findKey(id,chain) else { throw AuthFailure.keychain }
+    // Synthetic HMAC result returned only over the child stdout pipe to parent.
+    print(hex(Array(HMAC<SHA256>.authenticationCode(for:Data("test".utf8),using:SymmetricKey(data:key)))))
+}
+func parent() throws {
+    let a=CommandLine.arguments
+    guard a.count==4 else {throw AuthFailure.invalid}
+    let path=a[2], other=a[3]
+    guard !FileManager.default.fileExists(atPath:path) else {throw AuthFailure.invalid}
+    var before:CFArray?; var previousDefault:SecKeychain?
+    guard SecKeychainCopySearchList(&before)==errSecSuccess, let saved=before,
+          SecKeychainCopyDefault(&previousDefault)==errSecSuccess, let savedDefault=previousDefault else {throw AuthFailure.keychain}
+    let password=Data((UUID().uuidString+UUID().uuidString).utf8)
+    var created:SecKeychain?
+    let status=path.withCString { name in password.withUnsafeBytes { b in
+        SecKeychainCreate(name,UInt32(b.count),b.baseAddress,false,nil,&created)
+    }}
+    guard status==errSecSuccess,let chain=created else {throw AuthFailure.keychain}
+    defer {
+        _ = SecKeychainDelete(chain)
+        var after:CFArray?; var afterDefault:SecKeychain?
+        if SecKeychainCopySearchList(&after)==errSecSuccess,let current=after,!CFEqual(current,saved) { _ = SecKeychainSetSearchList(saved) }
+        if SecKeychainCopyDefault(&afterDefault)==errSecSuccess,let current=afterDefault,!CFEqual(current,savedDefault) { _ = SecKeychainSetDefault(savedDefault) }
+    }
+    guard SecKeychainSetUserInteractionAllowed(false)==errSecSuccess else {throw AuthFailure.keychain}
+    let id=UUID().uuidString.lowercased()
+    try createKey(id,chain)
+    guard let key=try findKey(id,chain),key.count==32 else {throw AuthFailure.keychain}
+    try createKey(id,chain)
+    guard try findKey(id,chain)==key else {throw AuthFailure.keychain}
+    let expected=hex(Array(HMAC<SHA256>.authenticationCode(for:Data("test".utf8),using:SymmetricKey(data:key))))
+    guard SecKeychainLock(chain)==errSecSuccess else {throw AuthFailure.keychain}
+    var lockedDenied=false
+    do { _ = try findKey(id,chain) } catch { lockedDenied=true }
+    guard lockedDenied else {throw AuthFailure.keychain}
+    guard unlockTest(chain,password)==errSecSuccess,try findKey(id,chain)==key else {throw AuthFailure.keychain}
+    func probe(_ executable:String)->(Int32,String) {
+        let proc=Process(),inpipe=Pipe(),outpipe=Pipe()
+        proc.executableURL=URL(fileURLWithPath:executable)
+        proc.arguments=["child",path,id];proc.standardInput=inpipe;proc.standardOutput=outpipe;proc.standardError=FileHandle.nullDevice
+        do {try proc.run();inpipe.fileHandleForWriting.write(password);try inpipe.fileHandleForWriting.close();proc.waitUntilExit();return(proc.terminationStatus,String(data:outpipe.fileHandleForReading.readDataToEndOfFile(),encoding:.ascii)?.trimmingCharacters(in:.whitespacesAndNewlines) ?? "")}catch{return(99,"")}
+    }
+    let same=probe(a[0]);guard same.0==0,same.1==expected else {throw AuthFailure.keychain}
+    let negative=probe(other);guard negative.0 != 0,negative.1.isEmpty else {throw AuthFailure.denied}
+    print("KEYCHAIN_SYNTHETIC_LOCAL_CREATE_RESTART_LOCK_ACL_PASS")
+}
+do {if CommandLine.arguments.count>1 && CommandLine.arguments[1]=="child" {try child()} else {try parent()}}
+catch {fputs("KEYCHAIN_SYNTHETIC_TEST_FAILED "+String(describing:type(of:error))+"\n",stderr);exit(1)}

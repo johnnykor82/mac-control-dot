@@ -463,13 +463,13 @@ class ImportManager:
 
 def register(mcp, *, remote: bool):
     from .workspace_config import workspace_root
-    from .account_profile import authenticated_profile
+    from .account_profile import authenticated_principal
     manager = ImportManager(workspace_root)
 
     def principal():
-        # Remote callers must prove approved GitHub subject; local stdio is owner UID.
+        # Remote callers must prove the approved provider subject; stdio is owner UID.
         if remote:
-            return "github:" + authenticated_profile()["id"]
+            return authenticated_principal()
         return "local:" + str(os.getuid())
 
     @mcp.tool(meta={"openai/fileParams":["file"]}, annotations={

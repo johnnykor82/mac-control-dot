@@ -196,10 +196,11 @@ def _service_helper():
     if (source.is_symlink() or parent.is_symlink() or not source.is_file()
             or source.resolve(strict=True) != source):
         raise RuntimeError("Shipped remote lifecycle helper is not trustworthy")
-    oauth = parent / "setup_github_oauth.py"
-    if (oauth.is_symlink() or not oauth.is_file()
-            or oauth.resolve(strict=True) != oauth):
-        raise RuntimeError("Shipped OAuth dependency is not trustworthy")
+    for name in ("setup_oauth.py", "setup_github_oauth.py", "setup_local_oauth.py"):
+        oauth = parent / name
+        if (oauth.is_symlink() or not oauth.is_file()
+                or oauth.resolve(strict=True) != oauth):
+            raise RuntimeError("Shipped OAuth dependency is not trustworthy")
     package_name = "_maccontrol_shipped_remote_helpers"
     module_name = package_name + ".setup_remote_service"
     existing = sys.modules.get(module_name)
@@ -226,7 +227,8 @@ def _service_helper():
                 raise RuntimeError("Unexpected remote lifecycle helper source")
         except BaseException:
             sys.modules.pop(module_name, None)
-            sys.modules.pop(package_name + ".setup_github_oauth", None)
+            for name in (".setup_oauth", ".setup_github_oauth", ".setup_local_oauth"):
+                sys.modules.pop(package_name + name, None)
             sys.modules.pop(package_name, None)
             raise
         return module

@@ -37,6 +37,7 @@ COPY_DIRS = ("src", "scripts", "bin", "requirements")
 COPY_FILES = ("README.md", "README.ru.md", "AGENT_INSTALL.md",
               "AGENT_WORKSPACE_POLICY.md", "SECURITY.md", "LICENSE",
               "docs/GITHUB_OAUTH_SETUP.md", "docs/REMOTE_ACCESS_GUIDE.md",
+              "docs/LOCAL_OAUTH_SETUP.md", "docs/LOCAL_OAUTH_SPEC.md",
               "docs/INSTALL_CONTENTS.md", "docs/ATTACHMENT_IMPORT_SPEC.md", "docs/MCLOG.md", "docs/PUBLIC_RELEASE_GATES.md",
               "docs/RELEASE_NOTES_BETA.md", "docs/DOT-PLAN.md", "docs/NATIVE_GUI.md", "docs/DOT-MACOS-ACCEPTANCE.md", "docs/CHATGPT_LINK_ROUTING_DIAGNOSTICS.md",
               "docs/CHATGPT_SETUP.ru.md", "docs/CAPABILITIES.md", "docs/CAPABILITIES.ru.md",
@@ -372,6 +373,13 @@ def rollback(root: Path) -> dict:
             raise RuntimeError("No previous Mac Control Dot release available")
         target = _verified_release(root, pointer.resolve())
         data = root / "data"
+        auth_config = data / "remote_auth.json"
+        if auth_config.exists() and not (target / "src/mac_control/local_oauth.py").is_file():
+            if auth_config.is_symlink() or auth_config.stat().st_mode & 0o077:
+                raise RuntimeError("OAuth configuration is unsafe; rollback refused")
+            config = json.loads(auth_config.read_text())
+            if config.get("provider") == "local":
+                raise RuntimeError("Previous release lacks local OAuth; preserve the current authorized configuration")
         from mac_control.workspace_config import resolve as workspace_status
         if (workspace_status(data)["configured"] and
                 not (target / "src/mac_control/workspace_config.py").is_file()):
@@ -650,9 +658,17 @@ def purge(root: Path) -> dict:
             from setup_network import assert_public_route_safe_for_uninstall
         assert_public_route_safe_for_uninstall(locked_root,
             known_remote_service=_remote_plist_exists())
+        # A local Keychain item is outside the installation directory. Full
+        # purge requires the existing explicit owner consent plus native OS
+        # confirmation for exactly that item. Ordinary uninstall preserves it.
+        try:
+            from scripts.setup_local_oauth import purge_keychain
+        except ModuleNotFoundError:
+            from setup_local_oauth import purge_keychain
+        local_key_removed = purge_keychain(locked_root)
         result = _uninstall_locked(locked_root)
         shutil.rmtree(locked_root)
-    return {"status": "purged", "root": str(root),
+    return {"status": "purged", "root": str(root), "local_oauth_key_removed": local_key_removed,
             "user_workspace_preserved": saved_workspace,
             "owned_services_removed": True,
             "releases_removed": result["removed_releases"]}

@@ -50,11 +50,18 @@ def _oauth_acceptance(root: Path) -> bool:
         return False
     try:
         data = json.loads(marker.read_text())
-        from scripts.setup_github_oauth import check
+        from scripts.setup_oauth import check
         config = check(root)
-        return (data.get("authenticated_mcp_success") is True
-                and data.get("endpoint") == config["public_url"].rstrip("/") + "/mcp"
-                and data.get("release") == str((root / "current").resolve()))
+        valid = (data.get("authenticated_mcp_success") is True
+                 and data.get("endpoint") == config["public_url"].rstrip("/") + "/mcp"
+                 and data.get("release") == str((root / "current").resolve()))
+        if valid and config.get("provider") == "local":
+            from scripts.setup_local_oauth import open_local
+            _, _, store = open_local(root, probe=False)
+            return data.get("provider") == "local" and any(
+                grant["id"] == data.get("grant") and grant["last_seen"] is not None
+                for grant in store.active_grants())
+        return bool(valid and data.get("provider", "github") == "github")
     except (OSError, ValueError, RuntimeError, KeyError):
         return False
 
@@ -104,5 +111,5 @@ def collect(root: Path) -> dict:
     # E9 acceptance explicitly verifies OAuth and records the result.
     results["oauth"] = ({"status": "ready"} if _oauth_acceptance(root)
                         else _incomplete("interactive_oauth_test_pending",
-                                         "Run --github-oauth-login-test on the installed release"))
+                                         "Complete local OAuth in ChatGPT and call get_profile, or run --github-oauth-login-test for legacy GitHub"))
     return combine(results)
