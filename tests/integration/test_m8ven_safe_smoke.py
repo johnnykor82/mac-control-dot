@@ -25,5 +25,5 @@ class SafeNativeMCPTests(TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr[-3000:])
         self.assertRegex(
-            proc.stdout, r"M8VEN_MACOS_MCP_READONLY_SMOKE_PASS (91|98) tools"
+            proc.stdout, r"M8VEN_MACOS_MCP_READONLY_SMOKE_PASS (92|99) tools"
         )
