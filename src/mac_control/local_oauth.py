@@ -89,11 +89,12 @@ class LocalOAuthProvider(OAuthProvider):
     local_owner_provider = True
 
     def __init__(self, *, public_url: str, store, client_registration: str = "dcr",
-                 cimd_manager=None):
+                 cimd_manager=None, owner_cli_home_default: bool = False):
         if client_registration not in {"dcr", "cimd"}:
             raise ValueError("Invalid local OAuth registration mode")
         self.store = store
         self.mode = client_registration
+        self.owner_cli_home_default = owner_cli_home_default
         self.public_url = public_url.rstrip("/")
         self.resource = self.public_url + "/mcp"
         if store.resource != self.resource:
@@ -201,12 +202,22 @@ class LocalOAuthProvider(OAuthProvider):
         # The matching code is NOT an authorization secret; only native owner
         # consent over the full stored transaction will enable the redirect.
         display = html.escape(pending["display"], quote=True)
+        # A non-login Terminal or existing tmux may not have the installed
+        # ~/.local/bin alias on PATH. Do not expose a custom private root
+        # (or username) on an unauthenticated public page.
+        if self.owner_cli_home_default:
+            command = '"$HOME/MacControlDot/bin/maccontrol" auth pair '
+            location = "Open your local Terminal (not an AI chat) and run:"
+        else:
+            command = "./bin/maccontrol auth pair "
+            location = ("Open your local Terminal (not an AI chat), change to "
+                        "this Mac Control Dot installation directory, and run:")
         return HTMLResponse(
             '<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="refresh" content="3">'
             '<title>Mac Control Dot — owner confirmation</title>'
             '<h1>Confirm this connection on your Mac</h1>'
-            '<p>Open your local Terminal (not an AI chat) and run:</p>'
-            '<pre>maccontrol-dot auth pair ' + display + '</pre>'
+            '<p>' + location + '</p>'
+            '<pre>' + html.escape(command, quote=True) + display + '</pre>'
             '<p>Check that the code matches, then approve using the macOS system authentication dialog. '
             'This page will continue automatically. Requests expire in five minutes. '
             'Do not share passwords or approval credentials.</p></html>',

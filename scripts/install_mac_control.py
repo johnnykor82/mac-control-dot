@@ -572,10 +572,11 @@ def _install_locked(root: Path, with_gui: bool | None = None,
     if any(value == "conflict" or value == "profile_conflict"
            for value in cli_commands.values()):
         print("CLI registration: existing commands or shell profile were preserved; "
-              "inspect cli_commands and use ~/MacControlDot/current/bin/mclog as fallback.",
+              "inspect cli_commands and use the installed bin/maccontrol and bin/mclog directly.",
               file=sys.stderr)
     elif cli_commands.get("path") == "added_to_zprofile":
-        print("CLI commands registered. Open a new Terminal or run: source ~/.zprofile",
+        print("CLI commands registered. Open a new Terminal or run: source ~/.zprofile. "
+              "For an existing shell, the installed bin/maccontrol and bin/mclog work without PATH.",
               file=sys.stderr)
     # PTY needs tmux; the standard install automatically provisions it.
     try:

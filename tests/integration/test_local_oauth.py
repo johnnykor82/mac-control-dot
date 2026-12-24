@@ -5,6 +5,10 @@ from contextlib import closing
 import base64
 import hashlib
 import hmac
+import html
+import os
+import re
+import subprocess
 import json
 from pathlib import Path
 import secrets
@@ -249,6 +253,58 @@ class HttpFixture(unittest.TestCase):
         args={"grant_type":"authorization_code","client_id":client,"code":code,
               "redirect_uri":CHATGPT_CALLBACK,"code_verifier":verifier,"resource":self.public+"/mcp"}
         return client,args
+
+    def test_web_pairing_default_command_works_without_alias_on_path(self):
+        self.auth.owner_cli_home_default = True
+        with TestClient(self.app, base_url=PUBLIC) as c:
+            client = self.register(c).json()["client_id"]
+            response, _ = self.authorize(c, client)
+            r = c.get(response.headers["location"])
+            self.assertEqual(r.status_code, 200)
+            display = self.store.pending_list()[0]["display"]
+            content = html.unescape(re.search(r"<pre>([^<]+)</pre>", r.text).group(1))
+            self.assertEqual(content, '"$HOME/MacControlDot/bin/maccontrol" auth pair '+display)
+            # Fake executable, fake HOME, deliberately no ~/.local/bin.
+            home = self.path / "isolated-home with spaces"
+            binary = home / "MacControlDot/bin/maccontrol"
+            binary.parent.mkdir(parents=True)
+            binary.write_text('#!/bin/sh\nprintf "%s\n" "$@"\n')
+            binary.chmod(0o700)
+            r = subprocess.run(["/bin/zsh", "-fc", content], text=True,
+                               env={**os.environ,"HOME":str(home),"PATH":"/usr/bin:/bin"},
+                               capture_output=True, check=True)
+            self.assertEqual(r.stdout.splitlines(),["auth","pair",display])
+            # Merely copying or running a fake command did not authorize.
+            self.assertEqual(self.store.pending_list()[0]["display"], display)
+
+    def test_web_pairing_custom_root_not_disclosed_or_confused_with_default(self):
+        self.auth.owner_cli_home_default = False
+        with TestClient(self.app, base_url=PUBLIC) as c:
+            client = self.register(c).json()["client_id"]
+            response, _ = self.authorize(c, client)
+            r = c.get(response.headers["location"])
+            self.assertEqual(r.status_code, 200)
+            display = self.store.pending_list()[0]["display"]
+            self.assertIn("./bin/maccontrol auth pair "+display, r.text)
+            self.assertIn("this Mac Control Dot installation directory",r.text)
+            self.assertNotIn(str(self.path),r.text)
+            self.assertNotIn("$HOME/MacControlDot",r.text)
+            self.assertEqual(r.headers["cache-control"],"no-store")
+
+    def test_runtime_selects_default_only_for_default_install_root(self):
+        from mac_control import remote_auth
+        home = self.path / "sandbox-home"
+        config = {"provider":"local","owner_id":OWNER,"public_url":PUBLIC,
+                  "helper_sha256":"a"*64,"client_registration":"dcr"}
+        with patch.object(Path,"home",return_value=home), \
+             patch.object(remote_auth,"load_config",return_value=config), \
+             patch("mac_control.local_oauth_keychain.NativeKeychain"), \
+             patch("mac_control.local_oauth_store.LocalOAuthStore"), \
+             patch("mac_control.local_oauth.LocalOAuthProvider") as provider:
+            remote_auth.build_auth(home/"MacControlDot/data/remote_auth.json")
+            self.assertTrue(provider.call_args.kwargs["owner_cli_home_default"])
+            remote_auth.build_auth(home/"custom private root/data/remote_auth.json")
+            self.assertFalse(provider.call_args.kwargs["owner_cli_home_default"])
 
     def test_discovery_unauthorized_and_registration_constraints(self):
         with TestClient(self.app,base_url=PUBLIC) as c:

@@ -67,9 +67,37 @@ class CliRegistrationTests(unittest.TestCase):
         self.assertIn("FOREIGN", foreign.read_text())
         self.assertEqual(result["maccontrol"], "registered")
         self.assertTrue(existing.read_text().startswith("# my profile\nexport TEST=1\n"))
-        cli.unregister(self.root, home=self.home)
+        # Foreign launcher survives and may rely on the same local/bin PATH.
+        outcome = cli.unregister(self.root, home=self.home)
         self.assertEqual(foreign.read_text(), "#!/bin/sh\necho FOREIGN\n")
-        self.assertEqual(existing.read_text(), "# my profile\nexport TEST=1\n")
+        self.assertEqual(outcome["path"], "preserved")
+        self.assertEqual(existing.read_text(), "# my profile\nexport TEST=1\n"+cli.PROFILE_BLOCK)
+
+    def test_unrelated_root_uninstall_preserves_other_owner_cli_and_profile(self):
+        self.register()
+        profile = self.home/".zprofile"
+        before = profile.read_bytes()
+        alias = self.home/".local/bin/maccontrol-dot"
+        original = alias.read_bytes()
+        other = self.home/"different-installation"
+        other.mkdir()
+        result = cli.unregister(other, home=self.home)
+        self.assertEqual(result["maccontrol"],"preserved")
+        self.assertEqual(result["path"],"preserved")
+        self.assertEqual(profile.read_bytes(),before)
+        self.assertEqual(alias.read_bytes(),original)
+
+    def test_uninstall_preserves_shared_path_if_unrelated_local_tool_remains(self):
+        self.register()
+        profile = self.home/".zprofile"
+        before = profile.read_bytes()
+        other = self.home/".local/bin/foreign-tool"
+        other.write_text("owner tool")
+        result = cli.unregister(self.root, home=self.home)
+        self.assertEqual(result["maccontrol"],"removed")
+        self.assertEqual(result["path"],"preserved")
+        self.assertEqual(profile.read_bytes(),before)
+        self.assertEqual(other.read_text(),"owner tool")
 
     def test_refuse_foreign_symlink_without_following(self):
         outside = self.home / "outside"

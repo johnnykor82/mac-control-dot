@@ -18,7 +18,17 @@ class MacControlDotLifecycleTests(unittest.TestCase):
         self.addCleanup(platform.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        fixture = Path(self.tmp.name)
+        self.root = fixture / "installation"
+        self.root.mkdir()
+        # Installer CLI registration/unregistration also touches Path.home().
+        # Never let a temporary-root uninstall reach the actual owner's shims
+        # or shared shell PATH profile.
+        self.home = fixture / "fixture-home"
+        self.home.mkdir()
+        isolated_home = patch.object(Path, "home", return_value=self.home)
+        isolated_home.start()
+        self.addCleanup(isolated_home.stop)
         (self.root / "releases").mkdir()
         (self.root / "data/workspace").mkdir(parents=True)
         # Real macOS Funnel is intentionally active on the developer machine.

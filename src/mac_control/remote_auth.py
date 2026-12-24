@@ -82,7 +82,9 @@ def build_auth(path: Path | None = None):
         key.probe()
         store = LocalOAuthStore(data, config["owner_id"], config["public_url"], key)
         return LocalOAuthProvider(public_url=config["public_url"], store=store,
-                                  client_registration=config["client_registration"])
+                                  client_registration=config["client_registration"],
+                                  owner_cli_home_default=(
+                                      data.resolve() == (Path.home() / "MacControlDot/data").resolve()))
     verifier = CachedAllowedGitHubVerifier(
         allowed_ids=set(config["github_allowed_ids"]),
         signing_secret=config["jwt_signing_key"],

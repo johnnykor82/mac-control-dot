@@ -24,11 +24,11 @@ def combine(components: dict) -> dict:
     for name in REQUIRED_COMPONENTS:
         item = components.get(name)
         if not isinstance(item, dict) or item.get("status") not in ("ready", "incomplete", "error"):
-            item = _incomplete("not_checked", "Run maccontrol-dot doctor after setup")
+            item = _incomplete("not_checked", "Run the installed bin/maccontrol doctor after setup")
         results[name] = item
     return {"status": ("READY" if all(x["status"] == "ready" for x in results.values())
                        else "INCOMPLETE"),
-            "components": results, "next": "maccontrol-dot setup"}
+            "components": results, "next": "Run the installed bin/maccontrol setup"}
 
 
 def _probe(action: Callable, remedy: str) -> dict:
@@ -100,7 +100,7 @@ def collect(root: Path) -> dict:
                                            "Grant Accessibility and Screen Recording in System Settings"))
     except (OSError, RuntimeError, ValueError):
         results["gui"] = _incomplete("gui_helper_unavailable",
-                                     "Run maccontrol-dot setup to install and authorize the GUI")
+                                     "Run the installed bin/maccontrol setup to install and authorize the GUI")
     from scripts.setup_cli_commands import wrapper
     cli = Path.home() / ".local/bin/mclog-dot"
     results["cli"] = _probe(

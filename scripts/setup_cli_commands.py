@@ -151,12 +151,23 @@ def unregister(root: Path, *, home: Path | None = None) -> dict:
             status[name] = "removed"
         else:
             status[name] = "preserved"
+    # The PATH block is shared by this user's local/bin commands, not by
+    # one root. Never remove it while another root's wrappers, foreign tools
+    # or unverified entries remain, nor when this uninstall did not remove
+    # any owned local alias. root/bin/mclog alone is not PATH registration.
+    user_bin = home / ".local/bin"
+    removed_local = any(status[name] == "removed" for name in ("mclog", "maccontrol"))
+    empty_local = False
+    if removed_local and user_bin.is_dir() and not user_bin.is_symlink():
+        try:
+            empty_local = not any(user_bin.iterdir())
+        except OSError:
+            pass
     profile = home / ".zprofile"
-    if profile.is_file() and not profile.is_symlink() and _regular_owner_file(profile):
+    status["path"] = "preserved"
+    if empty_local and profile.is_file() and not profile.is_symlink() and _regular_owner_file(profile):
         content = profile.read_text(encoding="utf-8")
         if PROFILE_BLOCK in content:
             profile.write_text(content.replace(PROFILE_BLOCK, "", 1), encoding="utf-8")
             status["path"] = "removed_from_zprofile"
-        else:
-            status["path"] = "preserved"
     return status
