@@ -20,11 +20,13 @@ from urllib.parse import urlsplit
 
 try:
     from .setup_language import detect_language, text
+    from . import setup_tailscale
     from .release_preflight import inspect
     from .setup_github_oauth import check as check_oauth, public_origin
     from .shared_funnel_routes import choose, analyze, backend_for, compare_preserved
 except ImportError:  # Allow direct execution: python scripts/setup_network.py
     from setup_language import detect_language, text
+    import setup_tailscale
     from release_preflight import inspect
     from setup_github_oauth import check as check_oauth, public_origin
     from shared_funnel_routes import choose, analyze, backend_for, compare_preserved
@@ -47,7 +49,7 @@ def _embedded_tailscale_clis():
 
 
 def tailscale_cli() -> str | None:
-    """Locate CLI in PATH or inside the official macOS GUI app.
+    """Locate an existing CLI, including the console-only Homebrew variant.
 
     Both App Store and Standalone variants can expose HTTP ports through
     Funnel. No separate tailscaled daemon or symlink is required.
@@ -55,7 +57,7 @@ def tailscale_cli() -> str | None:
     executable = shutil.which("tailscale")
     if executable:
         return executable
-    return next(_embedded_tailscale_clis(), None)
+    return next(_embedded_tailscale_clis(), None) or setup_tailscale.console_cli()
 
 
 def _release_version(value) -> str | None:
@@ -69,9 +71,8 @@ def tailscale_state() -> dict:
         return {"installed": False, "logged_in": False}
     version = run([executable, "version"])
     status = run([executable, "status", "--json"])
-    if status.returncode != 0:
-        return {"installed": True, "logged_in": False,
-                "version": (version.stdout.splitlines() or ["unknown"])[0]}
+    # The console client can return a nonzero exit while logged out, with
+    # a valid NeedsLogin status. Preserve safe state/CLI, never AuthURL or peers.
     try:
         data = json.loads(status.stdout)
     except ValueError:
@@ -105,7 +106,7 @@ def tailscale_state() -> dict:
                 mismatch = False
                 break
     return {
-        "installed": True, "logged_in": data.get("BackendState") == "Running",
+        "installed": True, "logged_in": status.returncode == 0 and data.get("BackendState") == "Running",
         "device_dns_name": str(device.get("DNSName", "")).rstrip("."),
         "backend_state": data.get("BackendState", "unknown"),
         "version": client_version,
@@ -246,10 +247,11 @@ def _guided_tailscale(local: dict) -> dict:
 
 
 def guided_network(root: Path, *, network: bool = True, input_fn=input, language: str = "ru") -> dict:
-    """Select a remote HTTPS route without changing network or service state.
+    """Select a remote HTTPS route; optionally bootstrap the console client.
 
-    A ready_for_oauth result is input for owner-led OAuth setup, not proof of
-    incoming connectivity. Publication remains a separate guarded action.
+    Only explicit interactive INSTALL/CONNECT act on Tailscale. The default,
+    READY recheck and direct HTTPS route are read-only. Publication remains a
+    separate authenticated, guarded owner action.
     """
     base = inspect(network=network)
     ipv4 = []
@@ -329,17 +331,52 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
                     state.get("device_dns_name", "").endswith(".ts.net"))
     if not ready():
         print(text(language, 'A connected Tailscale client and its matching local network interface are required.', 'Нужны подключённый клиент Tailscale и соответствующий локальный сетевой интерфейс.'))
-        print(text(language, 'If needed, manually install the official macOS client:', 'При необходимости вручную установите официальный клиент для macOS:'))
+        print(text(language, 'For a new installation this wizard uses the console-only Homebrew tailscale formula, not the GUI app:', 'Для новой установки мастер использует консольную формулу Homebrew tailscale, без GUI:'))
         print("https://tailscale.com/docs/install/mac")
-        print(text(language, 'Create a Tailscale account if needed, sign in and approve macOS network permissions.', 'Создайте учётную запись Tailscale, если её нет, войдите в неё и подтвердите сетевые разрешения macOS.'))
-        print(text(language, 'The wizard does not change existing VPNs, default routes or Exit Node selection.', 'Мастер не изменяет существующие VPN, маршруты по умолчанию и выбор Exit Node.'))
+        print(text(language, 'Create a Tailscale account if needed, sign in personally, and approve any network permissions. Existing clients, routes and Exit Node selection are not reset.', 'Создайте учётную запись Tailscale, если её нет, войдите самостоятельно и подтвердите сетевые разрешения. Существующие клиенты, маршруты и выбор Exit Node не сбрасываются.'))
     while not ready():
-        answer = input_fn(text(language, 'After completing these steps, enter READY to check again; Enter to continue later: ', 'После выполнения этих шагов введите READY или «ГОТОВО» для повторной проверки; Enter — продолжить позже: ')).strip().casefold()
-        if answer not in ("ready", "готово"):
+        if not state.get("installed"):
+            prompt = text(language,
+                'Enter INSTALL to install the console formula, start its root daemon and grant this macOS user Tailscale operator rights; enter READY to recheck a manual setup; Enter to defer: ',
+                'Введите INSTALL для установки консольной формулы, запуска системного daemon и выдачи текущему пользователю прав оператора Tailscale; READY («ГОТОВО») для проверки ручной настройки; Enter — отложить: ')
+        elif not state.get("logged_in") and state.get("cli_path") and state.get("backend_state") in ("NeedsLogin", "NoState", "Stopped"):
+            prompt = text(language,
+                'Enter CONNECT to request a Tailscale sign-in link and wait for owner login; READY to recheck; Enter to defer: ',
+                'Введите CONNECT, чтобы получить ссылку входа Tailscale и дождаться входа владельца; READY («ГОТОВО») для проверки; Enter — отложить: ')
+        elif (state.get("installed") and not state.get("logged_in")
+              and state.get("backend_state") == "unknown"):
+            prompt = text(language,
+                'Enter START to resume a fresh Homebrew console daemon/operator setup if no prior daemon/state exists; enter READY to recheck; Enter to defer: ',
+                'Введите START, чтобы продолжить настройку свежего консольного daemon и прав оператора, только если нет прежнего daemon/состояния; READY («ГОТОВО») для проверки; Enter — отложить: ')
+        else:
+            prompt = text(language,
+                'Check Tailscale daemon/interface or complete the owner login, then enter READY to recheck; Enter to defer: ',
+                'Проверьте daemon/интерфейс Tailscale или завершите вход владельца, затем введите READY («ГОТОВО»); Enter — отложить: ')
+        answer = input_fn(prompt).strip().casefold()
+        if answer == "install" and not state.get("installed"):
+            bootstrap = setup_tailscale.install_console(language=language)
+            report["tailscale_bootstrap"] = bootstrap
+            print(text(language, 'Tailscale console bootstrap status: ', 'Статус установки консольного Tailscale: ') + bootstrap["status"])
+            if bootstrap["status"] == "homebrew_required":
+                print(text(language, 'Install Homebrew through its official installer, then resume setup.', 'Установите Homebrew штатным инсталлятором, затем повторите настройку.'))
+                print("https://brew.sh/")
+            elif bootstrap["status"] != "console_ready_for_login":
+                print(text(language, 'Recheck the actual installation/daemon before retrying; no automatic replacement or forced restart.', 'Проверьте фактическую установку/daemon перед повтором; автоматической замены и принудительного перезапуска нет.'))
+        elif (answer == "start" and state.get("installed") and not state.get("logged_in")
+              and state.get("backend_state") == "unknown"):
+            bootstrap = setup_tailscale.resume_console_start(language=language)
+            report["tailscale_bootstrap"] = bootstrap
+            print(text(language, 'Tailscale console bootstrap status: ', 'Статус установки консольного Tailscale: ') + bootstrap["status"])
+        elif (answer == "connect" and state.get("installed") and not state.get("logged_in")
+                and state.get("cli_path") and state.get("backend_state") in ("NeedsLogin", "NoState", "Stopped")):
+            joined = setup_tailscale.interactive_join(state["cli_path"], language=language)
+            report["tailscale_login"] = joined
+            print(text(language, 'Tailscale sign-in status: ', 'Статус входа Tailscale: ') + joined["status"])
+        elif answer not in ("ready", "готово"):
             return {**report, "tailscale": state}
         state = _guided_tailscale(inspect(network=False))
         if not ready():
-            print(text(language, 'The Tailscale client or interface is not verified yet; check the manual steps and enter READY again or defer setup.', 'Клиент или интерфейс Tailscale пока не подтверждён; проверьте ручные шаги и повторите READY или отложите настройку.'))
+            print(text(language, 'The Tailscale client or interface is not verified yet; check the owner steps and recheck or defer setup.', 'Клиент или интерфейс Tailscale пока не подтверждён; проверьте шаги владельца и повторите проверку или отложите настройку.'))
     if state.get("version_mismatch"):
         print(text(language,
             "WARNING: Tailscale CLI and daemon versions differ. Review the installed Tailscale variants and update the CLI for the running daemon; no software was changed.",
@@ -521,6 +558,14 @@ def _oauth_guard(root: Path, *, language: str = "ru") -> dict:
     return configured
 
 
+def _publish_command(argv: list[str], *, language: str) -> subprocess.CompletedProcess:
+    # First-time Funnel/HTTPS feature approval URLs must be visible while
+    # waiting for the owner. Non-terminal output never receives this link.
+    if setup_tailscale.interactive_terminal():
+        return setup_tailscale.interactive_funnel(argv, language=language, timeout=300)
+    return run(argv, timeout=50)
+
+
 def _enable_shared_funnel(executable: str, hostname: str, prefix: str,
                           root: Path, configured: dict, *,
                           input_fn=input, language: str = "ru") -> dict:
@@ -571,7 +616,7 @@ def _enable_shared_funnel(executable: str, hostname: str, prefix: str,
             attempted.append(path)
             command = [executable, "funnel", "--bg", "--yes", "--https=443",
                        "--set-path=" + path, backend_for(path)]
-            outcome = run(command, timeout=50)
+            outcome = _publish_command(command, language=language)
             if outcome.returncode:
                 raise RuntimeError("Tailscale could not add the requested route")
             state = publication_state(executable, hostname, language=language, prefix=prefix)
@@ -583,7 +628,7 @@ def _enable_shared_funnel(executable: str, hostname: str, prefix: str,
         final = publication_state(executable, hostname, language=language, prefix=prefix)
         if final["status"] != "shared_matching" or not compare_preserved(snapshot, final):
             raise RuntimeError("Shared Funnel did not reach verified expected state")
-    except (OSError, RuntimeError) as exc:
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         rollback_errors = []
         for path in reversed(attempted):
             try:
@@ -608,7 +653,7 @@ def _enable_shared_funnel(executable: str, hostname: str, prefix: str,
                         or path in post_off["already_present"]
                         or not compare_preserved(snapshot, post_off)):
                     rollback_errors.append(path)
-            except (OSError, RuntimeError):
+            except (OSError, RuntimeError, subprocess.TimeoutExpired):
                 rollback_errors.append(path)
         if rollback_errors:
             raise RuntimeError("Shared Funnel publication failed; own route rollback incomplete") from exc
@@ -663,13 +708,18 @@ def enable_funnel(root: Path, *, input_fn=input, language: str = "ru") -> dict:
         return {**report, "status": "existing_funnel_reused"}
     if current["status"] != "empty":
         raise RuntimeError(text(language, 'The Funnel/Serve configuration changed while waiting for confirmation; no changes were made', 'Конфигурация Funnel/Serve изменилась за время ожидания подтверждения; изменения не внесены'))
-    outcome = run([executable, "funnel", "--bg", str(PORT)], timeout=50)
-    if outcome.returncode != 0:
-        raise RuntimeError(text(language, 'Could not configure Tailscale Funnel; check tailscale funnel status', 'Не удалось настроить Tailscale Funnel; проверьте tailscale funnel status'))
+    try:
+        outcome = _publish_command([executable, "funnel", "--bg", str(PORT)], language=language)
+        command_uncertain = outcome.returncode != 0
+    except (OSError, RuntimeError, subprocess.TimeoutExpired):
+        command_uncertain = True
+    # A CLI error/timeout can occur after publication. Always reconcile the
+    # exact owner-authenticated route, never blindly retry or reset the funnel.
     verified = publication_state(executable, hostname, language=language)
     if verified["status"] != "existing_matching":
         raise RuntimeError(text(language, 'Could not verify the Funnel configuration after publication; check its status manually', 'Не удалось проверить конфигурацию Funnel после публикации; проверьте состояние вручную'))
-    return {**report, "status": "funnel_command_succeeded"}
+    return {**report, "status": "funnel_command_succeeded",
+            "command_outcome_uncertain_reconciled": command_uncertain}
 
 
 def main() -> int:

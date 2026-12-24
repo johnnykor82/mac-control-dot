@@ -51,7 +51,7 @@ Check configuration without exposing credentials:
 
 Start the separate Mac Control Dot loopback remote endpoint:
 
-    ~/Library/Application\ Support/MacControl/MCPServer/current/bin/mac-control-remote-mcp.sh
+    ~/MacControlDot/current/bin/mac-control-remote-mcp.sh
 
 After exposing it via your chosen public HTTPS tunnel, check OAuth
 discovery and anonymous HTTP 401 behavior:

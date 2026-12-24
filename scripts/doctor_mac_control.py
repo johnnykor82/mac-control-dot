@@ -75,7 +75,8 @@ def collect(root: Path) -> dict:
         "Configure the agent workspace")
     results["terminal"] = _probe(lambda: shutil.which("zsh") is not None,
                                  "Install the macOS zsh shell")
-    results["pty"] = _probe(lambda: shutil.which("tmux") is not None,
+    from mac_control.tmux_runtime import locate as locate_tmux
+    results["pty"] = _probe(lambda: locate_tmux() is not None,
                             "Run brew install tmux")
     results["ssh_sftp"] = _probe(lambda: Path("/usr/bin/ssh").is_file()
                                 and Path("/usr/bin/sftp").is_file(),

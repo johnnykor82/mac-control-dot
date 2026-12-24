@@ -60,6 +60,7 @@ scripts/setup_gui_dependency.py
 scripts/setup_language.py
 scripts/setup_network.py
 scripts/setup_remote_service.py
+scripts/setup_tailscale.py
 scripts/setup_tmux_dependency.py
 scripts/shared_funnel_routes.py
 scripts/test_github_oauth_login.py

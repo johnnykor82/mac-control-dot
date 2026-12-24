@@ -72,9 +72,13 @@ class GuidedSetupTests(unittest.TestCase):
 
     def test_setup_cli_runs_as_a_real_noninteractive_subprocess(self):
         source = Path(__file__).resolve().parents[2]
-        result = subprocess.run([sys.executable, str(source / "scripts/install_mac_control.py"),
-                                 "--setup", "--root", "/tmp/mac-control-test-noninteractive"],
-                                cwd=source, text=True, capture_output=True, timeout=15, check=True)
+        # macOS /tmp is a symlink: the installer correctly refuses symlink
+        # roots. Use a canonical disposable path, still with no owned install.
+        with tempfile.TemporaryDirectory() as directory:
+            canonical = Path(directory).resolve() / "mac-control-test-noninteractive"
+            result = subprocess.run([sys.executable, str(source / "scripts/install_mac_control.py"),
+                                     "--setup", "--root", str(canonical)],
+                                    cwd=source, text=True, capture_output=True, timeout=15, check=True)
         self.assertEqual(json.loads(result.stdout)["status"], "pending_owner_interaction")
 
     def test_wizard_error_returns_failure_but_pending_is_not_failure(self):

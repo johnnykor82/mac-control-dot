@@ -5,10 +5,11 @@ Read [workspace policy](AGENT_WORKSPACE_POLICY.md) and [macOS acceptance](docs/D
 1. Review the source SHA and `scripts/install_mac_control.py --plan`. Run `scripts/release_preflight.py --json`; do not install if platform, tools or owner permissions are not ready.
 2. Prepare the new signed/verified native RC per acceptance protocol; use `MACCONTROL_GUI_RC_ARCHIVE` (absolute local path) and `MACCONTROL_GUI_RC_SHA256` (verified digest). No published pin yet.
 3. With owner consent run `python3 scripts/install_mac_control.py --install` on test Mac as non-root. `--workspace-root` selects an explicitly approved user workspace. Default is `~/MacControlDot` install and `~/AgentWorkspace` user work. `--setup` starts the guided permissions workflow.
-4. Local MCP: `~/MacControlDot/current/bin/mac-control-stdio-mcp.sh`. Remote: follow the separate OAuth guide and HTTPS route guard. The unauthenticated preview must remain local, never forwarded.
-5. Audit live requests with `mclog-dot`, check `maccontrol-dot doctor`. Confirm native tools, file round-trip, Git in disposable repo, exact effect annotations and restricted operations. Only the owner grants TCC and confirms external/public settings.
-6. Configure Dot using the owner-approved user prompt below. The MCP is a machine tool, not an orchestration service. These are user preferences; they do not grant any platform/tool permissions.
-7. Updates are limited to the separate, verified Dot release feed when published. Rollback and uninstall preserve the other installation and user workspace; `uninstall --all` additionally requires explicit owner confirmation.
+4. Remote onboarding supports a fresh console-only Tailscale install in the interactive setup (Homebrew formula, system daemon, owner operator rights, temporary login link and verified tailnet connection). The owner personally confirms sudo/Tailscale sign-in. No existing Tailscale installation is replaced; no GUI cask. OAuth and explicit PUBLISH remain mandatory before public Funnel.
+5. Local MCP: `~/MacControlDot/current/bin/mac-control-stdio-mcp.sh`. Remote: follow the separate OAuth guide and HTTPS route guard. The unauthenticated preview must remain local, never forwarded.
+6. Audit live requests with `mclog-dot`, check `maccontrol-dot doctor`. Confirm native tools, file round-trip, Git in disposable repo, exact effect annotations and restricted operations. Only the owner grants TCC and confirms external/public settings.
+7. Configure Dot using the owner-approved user prompt below. The MCP is a machine tool, not an orchestration service. These are user preferences; they do not grant any platform/tool permissions.
+8. Updates are limited to the separate, verified Dot release feed when published. Rollback and uninstall preserve the other installation and user workspace; `uninstall --all` additionally requires explicit owner confirmation.
 
 ## Пользовательский промпт Dot (копируемый текст)
 

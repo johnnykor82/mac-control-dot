@@ -41,8 +41,17 @@ class LiveSftpMcpTests(unittest.TestCase):
             tf.register(server)
             names={t.name for t in await server.list_tools()}
             self.assertTrue({"ssh_write_text","ssh_exec","ssh_download"} <= names)
+            # _command now delegates alias resolution to actual OpenSSH;
+            # patching the inventory path alone does not select a fixture.
+            # Use its normal transport options, with only the opt-in fixture
+            # config and strict preverified host-key checking injected.
+            original_command=ssh._command
+            def fixture_command(name, remote_cmd=None, interactive=False, identity_file=""):
+                argv=original_command(name, remote_cmd, interactive, identity_file)
+                return [argv[0], "-F", str(config), "-o", "StrictHostKeyChecking=yes", *argv[1:]]
             with patch.object(ssh,"_spec",side_effect=approved), \
                  patch.object(ssh,"SSH_CONFIG",config), \
+                 patch.object(ssh,"_command",side_effect=fixture_command), \
                  patch.object(tf,"_safe_local",side_effect=lambda path,require_existing=False:Path(path)):
                 response=await server.call_tool("ssh_write_text",{
                     "host":alias,"remote_path":str(target),"content":text})
