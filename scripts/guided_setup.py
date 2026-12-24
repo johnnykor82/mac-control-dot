@@ -13,13 +13,13 @@ import urllib.request
 try:
     from scripts.setup_language import choose_language, detect_language, text
     from scripts.setup_network import guided_network, enable_funnel, funnel_tls_diagnostics
-    from scripts.setup_oauth import check as oauth_check, probe as oauth_probe
+    from scripts.setup_oauth import check as oauth_check, probe as oauth_probe, wait_for_funnel_https
     from scripts.setup_github_oauth import configure as oauth_configure, guide as oauth_guide
     from scripts.setup_local_oauth import configure as local_oauth_configure
 except ImportError:
     from setup_language import choose_language, detect_language, text
     from setup_network import guided_network, enable_funnel, funnel_tls_diagnostics
-    from setup_oauth import check as oauth_check, probe as oauth_probe
+    from setup_oauth import check as oauth_check, probe as oauth_probe, wait_for_funnel_https
     from setup_github_oauth import configure as oauth_configure, guide as oauth_guide
     from setup_local_oauth import configure as local_oauth_configure
 
@@ -232,7 +232,14 @@ def _setup_locked(root, *, input_fn=input, with_gui=True, language=None):
             return {"status": "pending_https_proxy", "public_url": origin, "next": "Run --setup to continue"}
     else:
         return {"status": "pending_network", "reason": "unknown_route"}
-    verified = oauth_probe(origin)
+    if network.get("route") == "tailscale_funnel":
+        def report_retry(attempt, delay):
+            print(tr("Waiting for Funnel DNS/TLS readiness; retrying only the HTTPS check in ",
+                     "Ожидаем готовности DNS/TLS Funnel; повтор только проверки HTTPS через ")
+                  + str(round(delay, 1)) + tr(" s.", " с."), flush=True)
+        verified = wait_for_funnel_https(origin, probe_fn=oauth_probe, on_retry=report_retry)
+    else:
+        verified = oauth_probe(origin)
     if verified.get("status") != "public_oauth_preflight_pass":
         print(tr("Public HTTPS could not be verified. OAuth credentials are saved; check DNS, TLS and Funnel, then run --setup again.", "Не удалось проверить публичный HTTPS. Учётные данные OAuth сохранены; проверьте DNS, TLS и Funnel, затем повторите --setup."))
         result = {"status": "pending_public_https", "public_url": origin, "probe": verified,
@@ -240,6 +247,8 @@ def _setup_locked(root, *, input_fn=input, with_gui=True, language=None):
         if network.get("route") == "tailscale_funnel":
             result["certificate_diagnostics"] = funnel_tls_diagnostics(language=language)
         return result
+    print(tr("HTTPS and anonymous OAuth challenge passed from this Mac; reachability outside the tailnet and actual ChatGPT OAuth remain unverified.",
+             "HTTPS и анонимный OAuth challenge проверены с этого Mac; доступность извне tailnet и реальный вход ChatGPT ещё не подтверждены."))
     print(tr("On the ChatGPT website, open Plugins → + → Add custom MCP server.", "На сайте ChatGPT откройте Плагины → + → Добавить пользовательский MCP-сервер."))
     print(tr("Select OAuth and set Server URL: ", "Выберите OAuth и укажите URL сервера: ") + origin + "/mcp")
     if configured.get("provider") == "local":
