@@ -80,6 +80,25 @@ class MacControlDotLifecycleTests(unittest.TestCase):
         self.assertFalse((self.root / "current").exists())
         self.assertEqual(self.user.read_text(), "keep")
 
+    def test_uninstall_removes_owned_manager_launcher_and_empty_bin(self):
+        # The installer creates bin/maccontrol outside the release snapshots;
+        # uninstall must not leave it (or the empty bin directory) behind.
+        (self.root / "bin").mkdir()
+        (self.root / "bin/maccontrol").write_text((ic.SOURCE / "bin/maccontrol").read_text())
+        result = ic.uninstall(self.root)
+        self.assertEqual(result["status"], "uninstalled")
+        self.assertFalse((self.root / "bin/maccontrol").exists())
+        self.assertFalse((self.root / "bin").exists())
+
+    def test_uninstall_preserves_foreign_file_in_bin(self):
+        (self.root / "bin").mkdir()
+        foreign = self.root / "bin/maccontrol"
+        foreign.write_text("#!/bin/sh\n# unrelated owner file\n")
+        result = ic.uninstall(self.root)
+        self.assertEqual(result["status"], "uninstalled")
+        self.assertEqual(foreign.read_text(), "#!/bin/sh\n# unrelated owner file\n")
+        self.assertTrue((self.root / "bin").is_dir())
+
     def test_uninstall_rejects_without_installer_ownership(self):
         (self.root / ".mac-control-dot-installer-owned").unlink()
         with self.assertRaises(RuntimeError):

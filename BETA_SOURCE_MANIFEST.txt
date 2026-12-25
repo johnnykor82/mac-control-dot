@@ -1,6 +1,6 @@
 BETA SOURCE INVENTORY — independent macOS acceptance pending.
 Source project: mac-control-dot
-Included files: 268
+Included files: 278
 
 .github/workflows/source-tests.yml
 .gitignore
@@ -25,6 +25,8 @@ docs/CAPABILITIES.ru.md
 docs/CHATGPT_LINK_ROUTING_DIAGNOSTICS.md
 docs/CHATGPT_SETUP.ru.md
 docs/CHAT_MARKER_AND_MClOG.md
+docs/DEPENDENCY_INSTALL_RECORDING.md
+docs/DEPENDENCY_PROVENANCE_DRAFT.md
 docs/DIAGNOSTICS_FIX.md
 docs/DIAGNOSTICS_FIX.ru.md
 docs/DOT-MACOS-ACCEPTANCE.md
@@ -54,6 +56,9 @@ scripts/__init__.py
 scripts/audit_tool_argument_contracts.py
 scripts/build_dev_clipboard.py
 scripts/build_mac_control_gui.py
+scripts/dependency_install_observer.py
+scripts/dependency_registry.py
+scripts/dependency_registry_writer.py
 scripts/dev_gui_native_background.swift.part
 scripts/dev_gui_window_capture.swift.part
 scripts/dev_mcp_server.py
@@ -173,6 +178,10 @@ tests/integration/test_cli_mclog_migration.py
 tests/integration/test_cli_registration.py
 tests/integration/test_compat_staged_release_fr025.py
 tests/integration/test_consolidated_install.py
+tests/integration/test_dependency_install_observer.py
+tests/integration/test_dependency_registry.py
+tests/integration/test_dependency_registry_install_flow.py
+tests/integration/test_dependency_registry_writer.py
 tests/integration/test_doctor_cli.py
 tests/integration/test_doctor_readiness.py
 tests/integration/test_dot_product.py
@@ -202,6 +211,7 @@ tests/integration/test_installed_shared_funnel_imports.py
 tests/integration/test_installed_tool_visibility.py
 tests/integration/test_installer_acceptance_matrix.py
 tests/integration/test_installer_managed_python.py
+tests/integration/test_installer_python_guard.py
 tests/integration/test_installer_required_tmux.py
 tests/integration/test_link_id_boundary_fr025.py
 tests/integration/test_local_oauth.py

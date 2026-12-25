@@ -464,6 +464,9 @@ def _uninstall_locked(root: Path) -> dict:
     except ModuleNotFoundError:
         from setup_cli_commands import unregister
     unregister(root)
+    # The manager launcher lives outside the release snapshots; unregister()
+    # owns CLI shims and the shared PATH block, not this installer artifact.
+    _remove_manager_launcher(root)
     marker.unlink()
     return {"status": "uninstalled", "removed_releases": len(targets),
             "data_preserved": str(root / "data"), "stable_modified": False}
@@ -659,6 +662,37 @@ def _install_manager_launcher(root: Path) -> None:
 
 
 
+def _remove_manager_launcher(root: Path) -> None:
+    """Remove the bin/maccontrol launcher _install_manager_launcher created.
+
+    Only a regular owner file byte-identical to this installer's launcher is
+    removed; anything else is preserved for the owner. The now-empty bin
+    directory is removed only when nothing else remains in it.
+    """
+    bin_dir = root / "bin"
+    launcher = bin_dir / "maccontrol"
+    try:
+        expected = (SOURCE / "bin/maccontrol").read_text(encoding="utf-8")
+    except OSError:
+        expected = None
+    if expected is not None:
+        try:
+            metadata = launcher.lstat()
+            owned = (stat.S_ISREG(metadata.st_mode) and metadata.st_uid == os.getuid()
+                     and metadata.st_nlink == 1
+                     and launcher.read_text(encoding="utf-8") == expected)
+        except (OSError, UnicodeError):
+            owned = False
+        if owned:
+            launcher.unlink()
+    if (bin_dir.is_dir() and not bin_dir.is_symlink()
+            and bin_dir.stat().st_uid == os.getuid() and not any(bin_dir.iterdir())):
+        try:
+            bin_dir.rmdir()
+        except OSError:
+            pass
+
+
 def purge(root: Path) -> dict:
     """Delete a fully owned default installation only, after stopping owned services."""
     root = root.expanduser().absolute()
@@ -708,6 +742,58 @@ def status(root: Path) -> dict:
             "data": str(info["data"]), "remote_https_oauth": "EXPERIMENTAL_UNVERIFIED"}
 
 
+# src/mac_control requires Python 3.10+ (slots dataclasses in trusted_registry).
+# Actions that import mac_control in-process would crash on an older interpreter
+# after the root already exists, so re-exec a modern candidate before any of it.
+def _candidate_pythons() -> list[str]:
+    """Possible 3.10+ interpreters: PATH names, system/Homebrew bins, uv-managed pythons."""
+    candidates = []
+    for minor in range(10, 15):
+        name = "python3." + str(minor)
+        found = shutil.which(name)
+        if found:
+            candidates.append(found)
+        for directory in ("/opt/homebrew/bin", "/usr/local/bin"):
+            path = Path(directory) / name
+            if path.is_file() and os.access(path, os.X_OK):
+                candidates.append(str(path))
+    managed = Path.home() / ".local/share/uv/python"
+    candidates += [str(path) for path in sorted(managed.glob("*/bin/python3"))
+                   if path.is_file() and os.access(path, os.X_OK)]
+    return candidates
+
+
+def _is_python_310_plus(candidate: str) -> bool:
+    try:
+        result = subprocess.run(
+            [candidate, "-c",
+             "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"],
+            capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
+def _reexec_or_refuse_src_actions(args: argparse.Namespace) -> None:
+    """Guard the actions that import mac_control from src on Python < 3.10."""
+    if sys.version_info >= (3, 10):
+        return
+    if not (args.install or args.setup or args.update or args.rollback
+            or args.status or args.purge):
+        return
+    for candidate in _candidate_pythons():
+        if _is_python_310_plus(candidate):
+            try:
+                os.execv(candidate, [candidate, str(Path(__file__).resolve()), *sys.argv[1:]])
+            except OSError:
+                break  # Re-exec impossible; fall through to the actionable refusal.
+            return  # Unreachable in production: execv replaces this process.
+    found = ".".join(str(part) for part in sys.version_info[:3])
+    raise RuntimeError("Mac Control Dot installer requires Python 3.10+ (found " + found
+                       + "). Install one of: brew install python@3.13, or uv python install 3.13,"
+                         " then re-run.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT,
@@ -751,6 +837,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.record_dependencies and not args.install:
         parser.error("--record-dependencies requires a fresh --install")
+    _reexec_or_refuse_src_actions(args)
     selected_language = args.language
     if args.install and sys.stdin.isatty() and selected_language is None:
         try:
