@@ -39,6 +39,9 @@ requirements/dev-frozen.txt
 scripts/__init__.py
 scripts/build_dev_clipboard.py
 scripts/build_mac_control_gui.py
+scripts/dependency_install_observer.py
+scripts/dependency_registry.py
+scripts/dependency_registry_writer.py
 scripts/dev_gui_native_background.swift.part
 scripts/dev_gui_window_capture.swift.part
 scripts/dev_mcp_server.py

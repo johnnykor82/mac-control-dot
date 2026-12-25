@@ -482,13 +482,32 @@ def _release_venv_command(uv: str, release: Path) -> list[str]:
 
 
 def install(root: Path, with_gui: bool | None = None,
-            workspace_requested: Path | None = None, install_tmux: bool = False) -> dict:
+            workspace_requested: Path | None = None, install_tmux: bool = False,
+            *, record_dependencies: bool = False) -> dict:
+    if record_dependencies:
+        try:
+            from scripts.dependency_install_observer import DependencyInstallObserver, require_fresh_root
+        except ModuleNotFoundError as error:
+            if error.name != "scripts":
+                raise
+            from dependency_install_observer import DependencyInstallObserver, require_fresh_root
+        require_fresh_root(root)
     with _lifecycle_lock(root) as locked_root:
-        return _install_locked(locked_root, with_gui, workspace_requested, install_tmux)
+        if not record_dependencies:
+            return _install_locked(locked_root, with_gui, workspace_requested, install_tmux)
+        require_fresh_root(locked_root, locked=True)
+        info = paths(locked_root)
+        with DependencyInstallObserver(info["data"], info["release"],
+                                       SOURCE / "requirements/dev-frozen.txt") as observer:
+            result = _install_locked(locked_root, with_gui, workspace_requested, install_tmux,
+                                     dependency_observer=observer)
+            result["dependency_registry"] = observer.finish()
+            return result
 
 
 def _install_locked(root: Path, with_gui: bool | None = None,
-                    workspace_requested: Path | None = None, install_tmux: bool = False) -> dict:
+                    workspace_requested: Path | None = None, install_tmux: bool = False,
+                    *, dependency_observer=None) -> dict:
     info = paths(root)
     if sys.platform != "darwin":
         raise RuntimeError("Install is supported on macOS only")
@@ -515,14 +534,23 @@ def _install_locked(root: Path, with_gui: bool | None = None,
         created = True
         try:
             copy_source(dest)
-            run(_release_venv_command(uv, dest), timeout=180)
-            run([uv, "pip", "install", "--python", str(dest / ".venv/bin/python"),
-                 "-r", str(dest / "requirements/dev-frozen.txt")], timeout=600)
+            if dependency_observer is not None:
+                dependency_observer.before_venv()
+            venv_result = run(_release_venv_command(uv, dest), timeout=180)
+            if dependency_observer is not None:
+                dependency_observer.after_venv(venv_result)
+                dependency_observer.before_pip()
+            pip_result = run([uv, "pip", "install", "--python", str(dest / ".venv/bin/python"),
+                              "-r", str(dest / "requirements/dev-frozen.txt")], timeout=600)
+            if dependency_observer is not None:
+                dependency_observer.after_pip(pip_result)
             smoke(dest, data)
         except BaseException:
             shutil.rmtree(dest)
             raise
     else:
+        if dependency_observer is not None:
+            raise RuntimeError("Dependency recording requires a new release")
         smoke(dest, data)
     gui_status = "skipped"
     flags = data / "feature_flags.json"
@@ -718,7 +746,11 @@ def main() -> int:
     parser.add_argument("--install-tmux",action="store_true",
                         help="Owner authorizes installing tmux with Homebrew if missing")
     parser.add_argument("--language", choices=("ru", "en"), help="Choose setup language")
+    parser.add_argument("--record-dependencies", action="store_true",
+                        help="Record non-authorizing dependency evidence for a fresh test installation only")
     args = parser.parse_args()
+    if args.record_dependencies and not args.install:
+        parser.error("--record-dependencies requires a fresh --install")
     selected_language = args.language
     if args.install and sys.stdin.isatty() and selected_language is None:
         try:
@@ -789,9 +821,13 @@ def main() -> int:
             raise RuntimeError("Use --yes only after explicit full-removal confirmation")
         result = purge(args.root)
     else:
-        result = install(args.root, args.with_gui,
-                         workspace_requested=args.workspace_root,
-                         install_tmux=args.install_tmux)
+        if args.record_dependencies:
+            result = install(args.root, args.with_gui, workspace_requested=args.workspace_root,
+                             install_tmux=args.install_tmux, record_dependencies=True)
+        else:
+            result = install(args.root, args.with_gui,
+                             workspace_requested=args.workspace_root,
+                             install_tmux=args.install_tmux)
     if (args.install or args.update) and isinstance(result.get("cli_commands"), dict):
         try:
             from scripts.setup_cli_commands import guidance
