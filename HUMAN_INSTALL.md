@@ -6,7 +6,7 @@ A complete, step-by-step guide for a human installing Mac Control Dot on a fresh
 
 ## Before you start
 
-- **This is a source candidate, not a published release.** The installation is versioned and non-destructive: it writes only under `~/MacControlDot` (plus CLI shims in `~/.local/bin` and a small PATH block in `~/.zprofile`). It never migrates, modifies or removes existing data, services or permissions of other software.
+- **The installation is versioned and non-destructive:** it writes only under `~/MacControlDot` (plus CLI shims in `~/.local/bin` and a small PATH block in `~/.zprofile`). It never migrates, modifies or removes existing data, services or permissions of other software.
 - **You will need:** internet access, your administrator password, roughly 15–40 minutes, and about 3 GB of free disk space.
 - **System:** a fresh macOS on Apple Silicon. Run everything as your normal user — the installer refuses to run as root.
 
