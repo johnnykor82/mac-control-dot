@@ -67,6 +67,9 @@ class PrebuiltTests(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 0, stdout='')
         self.start(patch.object(subprocess, 'run', side_effect=run))
         self.payload = archive_bytes()
+        # These tests exercise the pinned release download branch; the
+        # repo-bundled archive fallback must stay out of the way.
+        self.start(patch.object(dependency, 'BUNDLED_GUI_ARCHIVE', self.base / 'absent.tar.gz'))
         self.start(patch.object(dependency, 'RELEASE_SHA256', hashlib.sha256(self.payload).hexdigest()))
         self.download = self.start(patch.object(dependency.urllib.request, 'urlopen',
                                                  side_effect=lambda *a, **k: Response(self.payload)))

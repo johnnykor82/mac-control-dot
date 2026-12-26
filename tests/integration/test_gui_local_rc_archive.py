@@ -62,6 +62,26 @@ class LocalGuiArchiveTests(unittest.TestCase):
                 gui._download(self.target)
         self.assertFalse(self.target.exists())
 
+    def test_unbundled_env_absent_falls_back_to_pinned_repo_archive(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertTrue(gui.BUNDLED_GUI_ARCHIVE.is_file())
+            gui._download(self.target)
+        self.assertEqual(self.target.read_bytes(),
+                         gui.BUNDLED_GUI_ARCHIVE.read_bytes())
+
+    def test_env_archive_takes_precedence_over_bundled_archive(self):
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        with self.env(digest):
+            gui._download(self.target)
+        self.assertEqual(self.target.read_bytes(), self.archive.read_bytes())
+
+    def test_missing_bundled_archive_falls_through_to_release_branch(self):
+        with patch.object(gui, 'BUNDLED_GUI_ARCHIVE', self.root / 'absent.tar.gz'):
+            with patch.dict(os.environ, {}, clear=True):
+                with self.assertRaisesRegex(RuntimeError, 'not published'):
+                    gui._download(self.target)
+        self.assertFalse(self.target.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

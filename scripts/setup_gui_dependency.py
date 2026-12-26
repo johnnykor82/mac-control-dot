@@ -32,6 +32,9 @@ except ModuleNotFoundError:
 # Until then the existing SHA256-pinned local RC path is required.
 RELEASE_URL = 'https://github.com/johnnykor82/mac-control-dot/releases/download/v0.1.0-beta.1/mac-control-dot-native-v0.1.0-beta.1-universal.tar.gz'
 RELEASE_SHA256 = ''
+# Repository-bundled release archive, used when no env-pinned RC archive is set.
+BUNDLED_GUI_ARCHIVE = Path(__file__).resolve().parent.parent / 'gui' / 'mac-control-dot-native-universal.tar.gz'
+BUNDLED_GUI_SHA256 = '2eb1b540ca6a2107ec02de83daae580a30fe906bfbbe5e70d5b4b97eccaf0d16'
 MAX_ARCHIVE = 32 * 1024 * 1024
 MAX_EXPANDED = 96 * 1024 * 1024
 
@@ -144,6 +147,8 @@ def _download(target: Path) -> None:
     if source_name:
         return _download_local_rc(target, source_name,
                                   os.environ.get('MACCONTROL_GUI_RC_SHA256', ''))
+    if BUNDLED_GUI_ARCHIVE.is_file():
+        return _download_local_rc(target, str(BUNDLED_GUI_ARCHIVE), BUNDLED_GUI_SHA256)
     if len(RELEASE_SHA256) != 64 or any(c not in '0123456789abcdef' for c in RELEASE_SHA256):
         raise RuntimeError('Prebuilt GUI release is not published: reviewed SHA256 pin is missing')
     digest = hashlib.sha256()

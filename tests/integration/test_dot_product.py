@@ -100,7 +100,7 @@ class DotProductTests(unittest.TestCase):
         self.assertIn('/mac-control-dot/releases',maccontrol_manager.API)
         self.assertEqual(setup_gui_dependency.RELEASE_SHA256,'')
         with tempfile.TemporaryDirectory() as d:
-            with patch.dict('os.environ',{'MACCONTROL_GUI_RC_ARCHIVE':''}),patch.object(setup_gui_dependency.urllib.request,'urlopen') as fetch:
+            with patch.dict('os.environ',{'MACCONTROL_GUI_RC_ARCHIVE':''}),patch.object(setup_gui_dependency,'BUNDLED_GUI_ARCHIVE',Path(d)/'absent.tar.gz'),patch.object(setup_gui_dependency.urllib.request,'urlopen') as fetch:
                 with self.assertRaisesRegex(RuntimeError,'pin is missing'):
                     setup_gui_dependency._download(Path(d)/'package')
             fetch.assert_not_called()
