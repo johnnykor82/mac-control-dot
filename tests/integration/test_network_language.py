@@ -48,7 +48,9 @@ class NetworkLanguageTests(unittest.TestCase):
         self.assertIn('Existing routes do not exactly match', output)
         self.assertIsNone(re.search('[А-Яа-яЁё]', output))
 
-    def test_english_publication_still_requires_exact_publish_confirmation(self):
+    def test_english_publication_requires_confirmation_and_rejects_other_answers(self):
+        # Confirmation is case-insensitive and Enter confirms (owner decision);
+        # any other answer must still abort without mutating anything.
         prompts = []
         with patch.object(setup_network, 'tailscale_cli', return_value=CLI), \
              patch.object(setup_network, 'tailscale_state', return_value=connected()), \
@@ -59,7 +61,7 @@ class NetworkLanguageTests(unittest.TestCase):
              patch.object(setup_network, 'run') as run, \
              patch('sys.stdout', new_callable=io.StringIO) as output:
             with self.assertRaisesRegex(RuntimeError, 'owner did not confirm'):
-                setup_network.enable_funnel(ROOT, language='en', input_fn=lambda prompt: prompts.append(prompt) or 'publish')
+                setup_network.enable_funnel(ROOT, language='en', input_fn=lambda prompt: prompts.append(prompt) or 'no')
         run.assert_not_called()
         self.assertIn('WARNING', output.getvalue())
         self.assertIn('Enter PUBLISH', prompts[0])

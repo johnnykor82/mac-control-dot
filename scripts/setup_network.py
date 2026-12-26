@@ -225,7 +225,7 @@ def assert_public_route_safe_for_uninstall(root: Path, *, known_remote_service: 
         print("Иначе после удаления другой процесс на локальном порту 3211 может стать доступен из интернета.")
         if not sys.stdin.isatty():
             raise RuntimeError("Нужно интерактивное подтверждение владельца: публичный proxy/port-forward отключён")
-        if input_fn("После отключения этого публичного маршрута введите DISABLED для продолжения удаления: ") != "DISABLED":
+        if input_fn("После отключения этого публичного маршрута введите DISABLED для продолжения удаления: ").strip().casefold() not in ("", "disabled"):
             raise RuntimeError("Отключение публичного proxy/port-forward не подтверждено; сервис сохранён")
         return {"status": "owner_confirmed_proxy_disabled"}
     instructions = (
@@ -301,12 +301,12 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
     print(text(language, 'An external public IP response does not prove incoming HTTPS is reachable, even when it matches the local IP.', 'Ответ внешнего сервиса с публичным IP не доказывает доступность входящего HTTPS, даже при совпадении с локальным IP.'))
     print(text(language, 'Ask your ISP about a public IP and check incoming HTTPS from another network.', 'Уточните у провайдера наличие белого IP и проверьте входящий HTTPS из другой сети.'))
     while True:
-        answer = input_fn(text(language, 'Do you have a public IP with reachable incoming HTTPS? [yes/no/unknown/quit]: ', 'У вас есть белый (публичный) IP с доступным входящим HTTPS? [да/нет/не знаю/выход]: ')).strip().casefold()
+        answer = input_fn(text(language, 'Do you have a public IP with reachable incoming HTTPS? [yes/no/unknown/quit]: ', 'У вас есть белый (публичный) IP с доступным входящим HTTPS? [yes/no/unknown/quit]: ')).strip().casefold()
         answer = {"да": "yes", "д": "yes", "нет": "no", "н": "no",
                   "не знаю": "unknown", "выход": "quit", "в": "quit"}.get(answer, answer)
         if answer in ("yes", "y", "no", "n", "unknown", "don't know", "quit", "q"):
             break
-        print(text(language, 'Enter yes, no, unknown or quit (Russian equivalents are also accepted).', 'Введите «да», «нет», «не знаю» или «выход» (yes/no/unknown/quit также принимаются).'))
+        print(text(language, 'Enter yes, no, unknown or quit (Russian equivalents are also accepted).', 'Введите yes, no, unknown или quit (русские варианты также принимаются).'))
     if answer in ("quit", "q"):
         return {**report, "status": "cancelled"}
     if answer in ("yes", "y"):
@@ -320,7 +320,7 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
         print(text(language, f"Do not forward TCP {PORT} on the router or expose it on a LAN or public interface.",
                    f"Не пробрасывайте TCP {PORT} на маршрутизаторе и не открывайте его на LAN или публичном интерфейсе."))
         while True:
-            value = input_fn(text(language, 'Public HTTPS domain URL (https://control.example.com) or quit: ', 'Публичный HTTPS-адрес домена (https://control.example.com) или «выход»: ')).strip()
+            value = input_fn(text(language, 'Public HTTPS domain URL (https://control.example.com) or quit: ', 'Публичный HTTPS-адрес домена (https://control.example.com) или quit: ')).strip()
             if value.casefold() in ("quit", "q", "выход", "в"):
                 return {**report, "status": "cancelled"}
             try:
@@ -359,11 +359,11 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
         if not state.get("installed"):
             prompt = text(language,
                 'Enter INSTALL to install the console formula, start its root daemon and grant this macOS user Tailscale operator rights; enter READY to recheck a manual setup; Enter to defer: ',
-                'Введите INSTALL для установки консольной формулы, запуска системного daemon и выдачи текущему пользователю прав оператора Tailscale; READY («ГОТОВО») для проверки ручной настройки; Enter — отложить: ')
+                'Введите INSTALL для установки консольной формулы, запуска системного daemon и выдачи текущему пользователю прав оператора Tailscale; READY для проверки ручной настройки; Enter — отложить: ')
         elif not state.get("logged_in") and state.get("cli_path") and state.get("backend_state") in ("NeedsLogin", "NoState", "Stopped"):
             prompt = text(language,
                 'Enter CONNECT to request a Tailscale sign-in link and wait for owner login; READY to recheck; Enter to defer: ',
-                'Введите CONNECT, чтобы получить ссылку входа Tailscale и дождаться входа владельца; READY («ГОТОВО») для проверки; Enter — отложить: ')
+                'Введите CONNECT, чтобы получить ссылку входа Tailscale и дождаться входа владельца; READY для проверки; Enter — отложить: ')
             if (state.get("cli_path") in setup_tailscale.CLI_PATHS
                     and state.get("backend_state") in ("NeedsLogin", "NoState")):
                 prompt = text(language,
@@ -373,11 +373,11 @@ def guided_network(root: Path, *, network: bool = True, input_fn=input, language
               and state.get("backend_state") == "unknown"):
             prompt = text(language,
                 'Enter START to resume a fresh Homebrew console daemon/operator setup if no prior daemon/state exists; enter READY to recheck; Enter to defer: ',
-                'Введите START, чтобы продолжить настройку свежего консольного daemon и прав оператора, только если нет прежнего daemon/состояния; READY («ГОТОВО») для проверки; Enter — отложить: ')
+                'Введите START, чтобы продолжить настройку свежего консольного daemon и прав оператора, только если нет прежнего daemon/состояния; READY для проверки; Enter — отложить: ')
         else:
             prompt = text(language,
                 'Check Tailscale daemon/interface or complete the owner login, then enter READY to recheck; Enter to defer: ',
-                'Проверьте daemon/интерфейс Tailscale или завершите вход владельца, затем введите READY («ГОТОВО»); Enter — отложить: ')
+                'Проверьте daemon/интерфейс Tailscale или завершите вход владельца, затем введите READY; Enter — отложить: ')
         answer = input_fn(prompt).strip().casefold()
         if answer == "install" and not state.get("installed"):
             bootstrap = setup_tailscale.install_console(language=language)
@@ -623,7 +623,7 @@ def _enable_shared_funnel(executable: str, hostname: str, prefix: str,
     print(text(language,
         "Existing Funnel paths will remain unchanged; publish Mac Control routes under " + prefix + "?",
         "Существующие маршруты Funnel сохранятся; добавить маршруты Mac Control под " + prefix + "?"))
-    if input_fn("Enter PUBLISH to add only Mac Control paths: ") != "PUBLISH":
+    if input_fn("Enter PUBLISH to add only Mac Control paths: ").strip().casefold() not in ("", "publish"):
         raise RuntimeError("Owner did not approve shared Funnel publication")
     verified = _oauth_guard(root, language=language)
     if (verified["public_url"].rstrip("/") != desired or
@@ -728,7 +728,7 @@ def enable_funnel(root: Path, *, input_fn=input, language: str = "ru") -> dict:
     print(text(language, 'WARNING: Funnel will publish the authenticated Mac Control HTTP service on the internet.', 'ВНИМАНИЕ: Funnel опубликует в интернете HTTP-сервис Mac Control, защищённый авторизацией.'))
     print(text(language, 'Public HTTPS URL:', 'Публичный HTTPS-адрес:'), expected)
     print(text(language, 'Allowed account IDs:', 'ID разрешённых учётных записей:'), ", ".join(owner_identity(configured)[1]))
-    if input_fn(text(language, 'Enter PUBLISH to enable public HTTPS through Funnel on this Mac: ', 'Введите PUBLISH, чтобы включить публичный HTTPS через Funnel на этом Mac: ')) != "PUBLISH":
+    if input_fn(text(language, 'Enter PUBLISH to enable public HTTPS through Funnel on this Mac: ', 'Введите PUBLISH, чтобы включить публичный HTTPS через Funnel на этом Mac: ')).strip().casefold() not in ("", "publish"):
         raise RuntimeError(text(language, 'The owner did not confirm internet publication', 'Владелец не подтвердил публикацию в интернете'))
     current_oauth = _oauth_guard(root, language=language)
     if (current_oauth["public_url"].rstrip("/") != expected or

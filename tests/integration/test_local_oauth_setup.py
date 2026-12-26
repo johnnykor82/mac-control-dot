@@ -60,7 +60,8 @@ class SetupTests(unittest.TestCase):
 
     def test_local_setup_retries_without_changing_key_or_overwriting(self):
         with patch.object(setup_local_oauth,"_compile_helper",side_effect=self.fake_build) as build, \
-             patch.object(setup_local_oauth,"NativeKeychain",SyntheticKeychain):
+             patch.object(setup_local_oauth,"NativeKeychain",SyntheticKeychain), \
+             patch.object(setup_local_oauth,"_unlock_login_keychain"):
             SyntheticKeychain.failed=True
             with self.assertRaises(RuntimeError):
                 setup_local_oauth.configure(self.root,ORIGIN,interactive=True,input_fn=lambda _:"LOCAL")

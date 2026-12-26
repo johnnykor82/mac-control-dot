@@ -230,6 +230,8 @@ def guidance(root: Path, status: dict, *, language: str = "en") -> list[str]:
         lines.append(tr("For this already-open Terminal/tmux, run the following command first, or open a new login Terminal:",
                         "Для уже открытого Terminal/tmux сначала выполните эту команду либо откройте новый Terminal:"))
         lines.append('export PATH="$HOME/.local/bin:$PATH"')
+        lines.append(tr("Open a NEW Terminal session (or run the export command above in your current one) so the new commands (maccontrol, mclog, maccontrol-dot, mclog-dot) become available.",
+                        "Откройте НОВУЮ сессию терминала (либо выполните команду export выше в текущей), чтобы новые команды (maccontrol, mclog, maccontrol-dot, mclog-dot) стали доступны."))
     elif not status.get("path_current"):
         lines.append(tr("The shell startup profile was not configured; use the explicit installed paths above.",
                         "Профиль запуска оболочки не настроен; используйте указанные прямые пути к установленным командам."))

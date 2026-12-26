@@ -219,7 +219,7 @@ def main(argv=None):
     if args.command == "uninstall" and args.all:
         if root != DEFAULT_ROOT.resolve():
             raise RuntimeError("Full removal requires the standard installation root")
-        if not sys.stdin.isatty() or input("Type DELETE to remove all Mac Control data: ") != "DELETE":
+        if not sys.stdin.isatty() or input("Type DELETE to remove all Mac Control data: ").strip().casefold() not in ("", "delete"):
             raise RuntimeError("Full removal cancelled")
         return installed(root, "--purge", "--yes")
     return installed(root, "--" + args.command)

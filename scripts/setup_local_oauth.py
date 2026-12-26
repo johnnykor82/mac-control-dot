@@ -93,6 +93,34 @@ def _compile_helper(stage):
     private_file(stage, executable=True)
 
 
+def _unlock_login_keychain():
+    """Proactively unlock the login keychain before the helper runs.
+
+    The Swift helper never unlocks automatically; the guided script does it
+    here so the owner authenticates once, before the long helper build. The
+    password is entered by the owner in this Terminal or in the macOS
+    SecurityAgent dialog: stdin/stdout of unlock-keychain are inherited and
+    its output is never captured, printed or logged.
+    """
+    keychain = str(Path.home() / "Library/Keychains/login.keychain-db")
+    print("Adding the local OAuth key requires an unlocked login keychain.")
+    print("The installer will now run:")
+    print("  security unlock-keychain " + keychain)
+    print("  security set-keychain-settings -t 36000 " + keychain)
+    state = subprocess.run(["security", "show-keychain-info", keychain],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+    if state.returncode == 0:
+        print("The login keychain is already unlocked; no password will be requested.")
+    else:
+        print("The login keychain is locked; enter your password in this Terminal or in the")
+        print("macOS dialog that appears. Never enter your password in chat.")
+    # Inherit stdin/stdout: the owner authenticates in the Terminal or the
+    # SecurityAgent dialog; the password must never pass through this process.
+    subprocess.run(["security", "unlock-keychain", keychain], check=False)
+    subprocess.run(["security", "set-keychain-settings", "-t", "36000", keychain],
+                   capture_output=True, check=False)
+
+
 def _provision(data, origin, mode):
     """Retry a partial enrollment without overwriting an existing key/helper."""
     pending = data / PENDING
@@ -153,8 +181,9 @@ def configure(root, origin, *, client_registration="dcr", interactive=None, inpu
             raise FileExistsError("OAuth configuration already exists; no migration or overwrite")
         print("Mac Control Dot local OAuth: the Mac will store a persistent key locally.")
         print("Authorize this Mac in the native macOS dialog. Never enter your password in chat.")
-        if input_fn("Type LOCAL to configure local OAuth: ").strip() != "LOCAL":
+        if input_fn("Type LOCAL to configure local OAuth: ").strip().casefold() not in ("", "local"):
             raise RuntimeError("Owner cancelled local OAuth setup")
+        _unlock_login_keychain()
         config = _provision(data, origin, client_registration)
         key = NativeKeychain(data, config["owner_id"], config["helper_sha256"])
         key.initialize()
@@ -240,7 +269,7 @@ def cli(root, action, selector=None, *, input_fn=input, interactive=None):
             print(json.dumps({"matching_code": record["display"], "callback": record["redirect"],
                               "resource": record["resource"], "client": record["client"],
                               "scopes": record["scope"], "expires_at": record["until"]}, indent=2))
-            if input_fn("Type APPROVE to authorize this connection: ").strip() != "APPROVE":
+            if input_fn("Type APPROVE to authorize this connection: ").strip().casefold() not in ("", "approve"):
                 raise RuntimeError("Owner cancelled")
             return key.approve(payload)
 
@@ -253,7 +282,7 @@ def cli(root, action, selector=None, *, input_fn=input, interactive=None):
         confirmation = "RESET" if which == "all" else "REVOKE"
         print("This operation revokes " + ("all local OAuth connections and registrations" if which == "all" else
                                            "the selected OAuth connection"))
-        if input_fn("Type " + confirmation + " to continue: ").strip() != confirmation:
+        if input_fn("Type " + confirmation + " to continue: ").strip().casefold() not in ("", confirmation.casefold()):
             raise RuntimeError("Owner cancelled")
         count = store.owner_revoke(which, key.approve)
         return {"status": "revoked", "connections_revoked": count, "key_rotated": False}

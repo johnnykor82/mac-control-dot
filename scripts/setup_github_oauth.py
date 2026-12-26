@@ -192,8 +192,8 @@ def configure(root: Path, url: str, login: str | None, *, input_fn=input,
     if method == "public_profile_unverified":
         print(tr("WARNING: public profile lookup does not prove ownership. Only", "ВНИМАНИЕ: публичный профиль не подтверждает владение аккаунтом. Только"))
         print(tr("the specified account will pass subsequent GitHub OAuth verification.", "указанный аккаунт сможет пройти последующую проверку GitHub OAuth."))
-    confirmation = input_fn(tr("Authorize ONLY this GitHub account to control your Mac? Type YES: ", "Разрешить ТОЛЬКО этому аккаунту GitHub управлять вашим Mac? Введите YES: "))
-    if confirmation != "YES":
+    confirmation = input_fn(tr("Authorize ONLY this GitHub account to control your Mac? Type YES: ", "Разрешить ТОЛЬКО этому аккаунту GitHub управлять вашим Mac? Введите YES: ")).strip().casefold()
+    if confirmation != "" and confirmation != "yes":
         raise RuntimeError("Owner did not authorize this GitHub account")
     client_id = input_fn(tr("GitHub OAuth App Client ID: ", "Client ID приложения GitHub OAuth: ")).strip()
     if not CLIENT_ID_PATTERN.fullmatch(client_id):
