@@ -779,7 +779,7 @@ def _reexec_or_refuse_src_actions(args: argparse.Namespace) -> None:
     if sys.version_info >= (3, 10):
         return
     if not (args.install or args.setup or args.update or args.rollback
-            or args.status or args.purge):
+            or args.status or args.purge or args.uninstall or args.releases_cleanup):
         return
     for candidate in _candidate_pythons():
         if _is_python_310_plus(candidate):
