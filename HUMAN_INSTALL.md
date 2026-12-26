@@ -126,8 +126,6 @@ The guided setup walks you through, with plain-language prompts:
 2. **OAuth (default: local DCR, no GitHub account).** Press Enter to choose local dynamic client registration (DCR). The installer **proactively unlocks your login keychain**: if it is locked, enter your password in the Terminal prompt or in the macOS SecurityAgent dialog that appears. The password is never logged or stored anywhere; only a random key stays inside the Keychain item managed by the native helper. Follow [docs/LOCAL_OAUTH_SETUP.md](docs/LOCAL_OAUTH_SETUP.md) for the full ChatGPT connection flow (pairing code, `APPROVE` confirmation).
 3. **Remote access / Funnel (optional).** Publishing your MCP over the internet is never done automatically: after the anonymous 401 check passes, only an explicit `PUBLISH` confirmation in a separate wizard prompt enables the Tailscale Funnel route. Never expose the unauthenticated preview port (3111) to the internet. See [docs/REMOTE_ACCESS_GUIDE.md](docs/REMOTE_ACCESS_GUIDE.md).
 
-Legacy GitHub OAuth remains supported but is not the default; see [docs/GITHUB_OAUTH_SETUP.md](docs/GITHUB_OAUTH_SETUP.md).
-
 ## Part 6 — removing the installation
 
 Two removal levels, both non-interactive-safe and guarded by an installer-ownership marker:

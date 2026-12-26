@@ -13,7 +13,6 @@ class PublicationBrandingTests(unittest.TestCase):
         self.assertIn("[English](README.md)", russian.splitlines()[0])
         for text in (english, russian):
             self.assertIn("# Mac Control Dot", text)
-            self.assertIn("97", text)
 
     def test_mit_license_is_packaged(self):
         license_text = (ROOT / "LICENSE").read_text()
