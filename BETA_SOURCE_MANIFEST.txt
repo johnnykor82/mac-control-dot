@@ -1,6 +1,6 @@
 BETA SOURCE INVENTORY — independent macOS acceptance pending.
 Source project: mac-control-dot
-Included files: 282
+Included files: 286
 
 .github/workflows/source-tests.yml
 .gitignore
@@ -135,6 +135,7 @@ src/mac_control/background_native_ops.py
 src/mac_control/chat_identity.py
 src/mac_control/dev_enabled_operations.py
 src/mac_control/dot_product.py
+src/mac_control/file_link.py
 src/mac_control/github_oauth_cache.py
 src/mac_control/legacy_adapter.py
 src/mac_control/legacy_handlers/__init__.py
@@ -284,3 +285,6 @@ tests/integration/test_ux_prompt_confirmation.py
 tests/integration/test_workspace_agent_policy.py
 tests/security/test_native_capabilities.py
 tests/security/test_native_window_capture.py
+tests/unit/__init__.py
+tests/unit/test_file_link.py
+tests/unit/test_file_link_tool.py
