@@ -427,8 +427,11 @@ class ConfigTests(unittest.TestCase):
                      '{"max_file_bytes": true}', '{"other": 1}',
                      "[1, 2]", "{not json"):
             self.write_config(text)
-            with self.assertRaises((ValueError, json.JSONDecodeError)):
+            # Invalid config is a stable FileLinkError code, not a bare
+            # ValueError (symmetric with the other tool-visible failures).
+            with self.assertRaises(FileLinkError) as caught:
                 load_file_link_config(self.data)
+            self.assertEqual(caught.exception.code, "invalid_config")
 
     def test_symlink_config_refused(self):
         real = self.data / "real.json"
@@ -530,6 +533,9 @@ class ServiceTests(unittest.TestCase):
         lines = self.audit_lines()
         self.assertEqual(lines[0]["event"], "deny")
         self.assertEqual(lines[0]["outcome"], "denied_path")
+        # Issue-time deny carries the binding_id like every other audit field
+        # set (REQ-004).
+        self.assertEqual(lines[0]["binding_id"], "b1")
 
     def test_deny_event_on_relative_path(self):
         with self.assertRaises(FileLinkError):
@@ -556,9 +562,16 @@ class ServiceTests(unittest.TestCase):
     def test_invalid_config_fails_issue_closed(self):
         (self.data / "file-link.json").write_text('{"max_file_bytes": -5}',
                                                   encoding="utf-8")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(FileLinkError) as caught:
             self.service.issue(str(self.file), binding_id="b1")
+        self.assertEqual(caught.exception.code, "invalid_config")
         self.assertEqual(self.service.store._records, {})
+        # Fail-closed config denial audits a deny event, symmetric with the
+        # other issue-time denies.
+        lines = self.audit_lines()
+        self.assertEqual(lines[0]["event"], "deny")
+        self.assertEqual(lines[0]["outcome"], "invalid_config")
+        self.assertEqual(lines[0]["binding_id"], "b1")
 
     def test_issue_fail_closed_on_audit_error(self):
         with patch.object(self.service.auditor, "record",

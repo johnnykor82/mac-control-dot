@@ -4,9 +4,11 @@ Full cycle through create_remote_app + TestClient: 200 with identical bytes,
 Content-Length = fetch-time size, sha256 match on an unchanged file (AC-002);
 reuse -> 404, expired-within-grace -> 410 (AC-003); parallel single-use
 consume; third stream -> 429 + limit (AC-004); fetch after deletion and
-denylist path -> 403 + deny (never 410, REQ-005); AC-005 token-leak scan
-over the whole test data root.
+denylist path -> 403 + deny (never 410, REQ-005); stream-open failure ->
+fetch_fail without fetch_ok; client disconnect mid-stream -> fetch_fail;
+AC-005 token-leak scan over the whole test data root.
 """
+import asyncio
 import hashlib
 import json
 import tempfile
@@ -19,7 +21,7 @@ from unittest.mock import patch
 from fastmcp import FastMCP
 from starlette.testclient import TestClient
 
-from mac_control import file_link
+from mac_control import file_link, file_link_route
 from mac_control.file_link import FileLinkService
 from mac_control.remote_mount import create_remote_app
 
@@ -205,6 +207,62 @@ class FileLinkRouteTests(unittest.TestCase):
                      and token.encode() in path.read_bytes()]
         self.assertEqual(offenders, [])
         self.assertTrue((self.data / "audit" / "file-link.jsonl").exists())
+
+    def test_open_failure_emits_fetch_fail_without_fetch_ok(self):
+        # fetch_ok is recorded only after the stream opens: an open() failure
+        # must yield fetch_fail alone (token already consumed, never 200 bytes).
+        issued = self.issue()
+        status, record = self.service.store.consume(issued["token"])
+        self.assertEqual(status, "ok")
+        self.file.chmod(0o000)
+        try:
+            resolved = self.service.policy.validate(record["path"])
+            response = file_link_route._stream(self.service, record, resolved,
+                                               issued["token"],
+                                               record["size_bytes"])
+
+            async def drive():
+                await response.body_iterator.__anext__()
+
+            with self.assertRaises(OSError):
+                asyncio.run(drive())
+        finally:
+            self.file.chmod(0o644)
+        events = [line["event"] for line in self.audit_lines()]
+        self.assertNotIn("fetch_ok", events)
+        fail = next(line for line in self.audit_lines()
+                    if line["event"] == "fetch_fail")
+        self.assertEqual(fail["outcome"], "stream_error")
+        self.assertEqual(fail["binding_id"], "b1")
+
+    def test_stream_closed_mid_stream_emits_fetch_fail(self):
+        # Client disconnect (GeneratorExit) before the stream ends ->
+        # fetch_fail, and the stream slot is released.
+        issued = self.issue()
+        status, record = self.service.store.consume(issued["token"])
+        self.assertEqual(status, "ok")
+        self.assertTrue(self.service.limiter.acquire("b1"))  # handler acquires
+        resolved = self.service.policy.validate(record["path"])
+        response = file_link_route._stream(self.service, record, resolved,
+                                           issued["token"],
+                                           record["size_bytes"])
+
+        async def drive():
+            first = await response.body_iterator.__anext__()
+            await response.body_iterator.aclose()  # client disconnect
+            return first
+
+        # StreamingResponse wraps the sync generator for threadpool delivery;
+        # aclose() closes it, running the generator's finally (fetch_fail).
+        self.assertEqual(asyncio.run(drive()), PAYLOAD)  # first chunk: fetch_ok
+        lines = self.audit_lines()
+        self.assertIn("fetch_ok", [line["event"] for line in lines])
+        fail = next(line for line in lines if line["event"] == "fetch_fail")
+        self.assertEqual(fail["outcome"], "stream_error")
+        self.assertEqual(fail["binding_id"], "b1")
+        # Abnormal close released the slot: two acquires must succeed again.
+        self.assertTrue(self.service.limiter.acquire("b1"))
+        self.assertTrue(self.service.limiter.acquire("b1"))
 
 
 if __name__ == "__main__":

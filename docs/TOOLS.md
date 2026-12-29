@@ -321,10 +321,10 @@ All 98 names; the server supplies authoritative JSON schemas and optional featur
 
 Semantics:
 
-- **One-time HTTPS link.** The token is single-use: the first fetch consumes it and later fetches get 404.
+- **One-time HTTPS link.** The token is single-use: the first fetch consumes it and later fetches get 404. The token is consumed before the stream-limit check and fetch-time revalidation, so a failed fetch (429/403) also burns it — a retry requires a new link.
 - **TTL.** Default 900 s. For files over 90 million bytes the TTL auto-scales to `size_bytes // 100_000` seconds; an explicit `ttl_s` is clamped to [60, 86400].
 - **Path policy.** Any absolute path minus a six-group denylist (workspace secrets, `~/.ssh`/`~/.gnupg`, Keychains, browser profile stores, `/etc` password files, service data). The path is expanded and resolved (realpath, symlink-safe) before the denylist check.
-- **Audit.** Events `issue`, `fetch_ok`, `fetch_fail`, `deny` are recorded; the full token is never logged — only `token_prefix8` for correlation.
-- **Connection binding.** The link is bound to the issuing connection (`binding_id`); it cannot be consumed from another connection.
+- **Audit.** Events `issue`, `fetch_ok`, `fetch_fail`, `deny`, `unknown_token`, `expired`, `limit` are recorded; the full token is never logged — only `token_prefix8` for correlation.
+- **Capability model.** The link is capability-based: the token in the URL is the authorization, and any client presenting it can fetch the file — the issuing connection is not enforced on fetch. The `binding_id` is used for audit correlation and the per-binding stream limit, not for fetch access control.
 - **Stream limit.** At most 2 concurrent active streams per connection; a third concurrent fetch gets 429.
 - Only the authenticated remote service issues links; stdio calls are refused.

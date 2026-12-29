@@ -72,12 +72,14 @@ def _stream(service, record, resolved, token: str, size_bytes: int):
 
     def body():
         nonlocal completed
-        # fetch_ok = the stream successfully started (REQ-004).
-        service.auditor.record("fetch_ok", binding_id=binding_id,
-                                token_prefix8=prefix,
-                                sha256=record.get("sha256"), outcome="200")
         try:
             with resolved.open("rb") as stream:
+                # fetch_ok = the stream successfully opened (REQ-004). An
+                # open() failure yields fetch_fail only, never fetch_ok.
+                service.auditor.record("fetch_ok", binding_id=binding_id,
+                                        token_prefix8=prefix,
+                                        sha256=record.get("sha256"),
+                                        outcome="200")
                 while True:
                     chunk = stream.read(_STREAM_CHUNK)
                     if not chunk:

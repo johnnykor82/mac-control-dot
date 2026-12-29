@@ -309,18 +309,25 @@ class FileLinkAuditor:
 # --- Configuration (REQ-007) ---
 
 def load_file_link_config(data_root) -> dict:
-    """Read the optional ``data/file-link.json``; missing file = defaults."""
+    """Read the optional ``data/file-link.json``; missing file = defaults.
+
+    Invalid content raises ``FileLinkError("invalid_config")`` so callers can
+    audit a fail-closed ``deny`` instead of catching a bare ``ValueError``.
+    """
     path = Path(data_root) / CONFIG_FILENAME
     if not path.exists():
         return {"max_file_bytes": DEFAULT_MAX_FILE_BYTES}
     if path.is_symlink():
         raise PermissionError("file-link config must be a regular file")
-    doc = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(doc, dict) or not set(doc) <= {"max_file_bytes"}:
-        raise ValueError("Invalid file-link configuration")
-    value = doc.get("max_file_bytes", DEFAULT_MAX_FILE_BYTES)
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError("max_file_bytes must be a non-negative integer")
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(doc, dict) or not set(doc) <= {"max_file_bytes"}:
+            raise ValueError("Invalid file-link configuration")
+        value = doc.get("max_file_bytes", DEFAULT_MAX_FILE_BYTES)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError("max_file_bytes must be a non-negative integer")
+    except ValueError as exc:
+        raise FileLinkError("invalid_config", str(exc)) from exc
     return {"max_file_bytes": value}
 
 
@@ -384,10 +391,18 @@ class FileLinkService:
         try:
             resolved = self.policy.validate(raw_path)
         except FileLinkError as exc:
-            self.auditor.record("deny", path=str(raw_path), outcome=exc.code)
+            self.auditor.record("deny", binding_id=binding_id,
+                                path=str(raw_path), outcome=exc.code)
             raise
         size_bytes = resolved.stat().st_size
-        max_bytes = load_file_link_config(self.data_root)["max_file_bytes"]
+        try:
+            max_bytes = load_file_link_config(self.data_root)["max_file_bytes"]
+        except FileLinkError as exc:
+            # Fail-closed config denial, symmetric with the other issue denies.
+            self.auditor.record("deny", binding_id=binding_id,
+                                path=str(raw_path), realpath=str(resolved),
+                                outcome=exc.code)
+            raise
         if max_bytes > 0 and size_bytes > max_bytes:
             self.auditor.record("deny", binding_id=binding_id, path=str(raw_path),
                                 realpath=str(resolved), size_bytes=size_bytes,

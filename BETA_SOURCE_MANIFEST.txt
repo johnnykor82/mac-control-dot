@@ -1,6 +1,6 @@
 BETA SOURCE INVENTORY — independent macOS acceptance pending.
 Source project: mac-control-dot
-Included files: 288
+Included files: 289
 
 .github/workflows/source-tests.yml
 .gitignore
@@ -290,3 +290,4 @@ tests/security/test_native_window_capture.py
 tests/unit/__init__.py
 tests/unit/test_file_link.py
 tests/unit/test_file_link_tool.py
+tests/unit/test_install_manifest_coverage.py

@@ -85,6 +85,7 @@ src/mac_control/chat_identity.py
 src/mac_control/dev_enabled_operations.py
 src/mac_control/dot_product.py
 src/mac_control/file_link.py
+src/mac_control/file_link_route.py
 src/mac_control/github_oauth_cache.py
 src/mac_control/legacy_adapter.py
 src/mac_control/legacy_handlers/__init__.py
