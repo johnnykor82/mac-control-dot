@@ -3,7 +3,7 @@
 Автоматически воспроизводимый аудит исходников и схем MCP; без вызова
 инструментов, доступа к пользовательским аргументам и изменения production.
 
-- Всего: **99** инструментов (73 frozen, 26 дополнительных).
+- Всего: **100** инструментов (73 frozen, 27 дополнительных).
 - Опциональные background-инструменты зарегистрированы только в памяти.
 - Статические исключения из 18 модулей: PermissionError=30, RuntimeError=23, TypeError=2, ValueError=145.
 - Не классифицированных статических сообщений: **35**.
@@ -18,6 +18,7 @@
 | background | 7 |
 | chat | 1 |
 | custom | 2 |
+| file | 1 |
 | fs | 13 |
 | git | 10 |
 | gui | 13 |
@@ -55,6 +56,7 @@
 | chat_marker_issue | audit_context | 1 | additional |
 | custom_command | audit_context, operation | 3 | additional |
 | custom_query | audit_context | 3 | additional |
+| file_link | audit_context, path | 4 | additional |
 | fs_import_attachment | audit_context, expected_bytes, expected_sha256, file, filename | 6 | additional |
 | fs_import_status | audit_context, transfer_id | 2 | additional |
 | fs_import_url | audit_context, filename, url | 7 | additional |

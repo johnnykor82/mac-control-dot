@@ -2598,6 +2598,98 @@
       "nested": null,
       "nested_read_only": null
     },
+    "file_link": {
+      "action": "keep",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "schema": {
+        "$defs": {
+          "AuditContext": {
+            "additionalProperties": false,
+            "description": "Structured per-call intent, recorded in the owner-only MCP audit.",
+            "properties": {
+              "task_id": {
+                "description": "Stable task/plan step ID; use the same ID across related operations.",
+                "maxLength": 96,
+                "minLength": 3,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$",
+                "type": "string"
+              },
+              "action": {
+                "description": "Precisely what the tool will do, the target(s) it affects, and the expected outcome. Do not include credentials.",
+                "maxLength": 512,
+                "minLength": 8,
+                "type": "string"
+              },
+              "authorization_basis": {
+                "description": "User permission or pre-approved PLAN reference, including approval date. An assertion is not permission to bypass MCP policy.",
+                "maxLength": 512,
+                "minLength": 8,
+                "type": "string"
+              },
+              "chat_marker": {
+                "anyOf": [
+                  {
+                    "maxLength": 45,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Optional stable ChatGPT conversation marker: WC plus 16 lowercase hex characters. Reuse the same marker on EVERY call in this chat regardless of task_id. Publish it once in an assistant reply when first issuing; do not create a new chat. Legacy long markers accepted. Not an authorization credential."
+              }
+            },
+            "required": [
+              "task_id",
+              "action",
+              "authorization_basis"
+            ],
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "ttl_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "with_sha": {
+            "default": true,
+            "type": "boolean"
+          },
+          "audit_context": {
+            "$ref": "#/$defs/AuditContext"
+          }
+        },
+        "required": [
+          "path",
+          "audit_context"
+        ],
+        "type": "object"
+      },
+      "output_schema": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "nested": null,
+      "nested_read_only": null
+    },
     "fs_list": {
       "action": "keep",
       "annotations": {

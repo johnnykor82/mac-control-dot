@@ -31,6 +31,7 @@ chrome_orchestrator_launch,false,true,,false,false,true,NO
 chrome_orchestrator_status,true,false,,false,true,false,NO
 custom_command,false,true,,false,false,true,NO
 custom_query,true,,,false,true,false,NO
+file_link,false,false,false,true,,,NO
 fs_list,true,,,false,true,false,NO
 fs_mkdir,false,true,,false,false,true,NO
 fs_move,false,true,,false,false,true,NO

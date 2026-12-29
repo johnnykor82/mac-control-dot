@@ -10,7 +10,7 @@ import argparse
 from fastmcp import FastMCP
 from mac_control.operations import system_info
 from mac_control.dev_enabled_operations import register_preview_operations
-from mac_control import background_native_ops, workspace_policy, maintenance_ops, account_profile, attachment_import
+from mac_control import background_native_ops, workspace_policy, maintenance_ops, account_profile, attachment_import, file_link
 from mac_control.audit_middleware import AuditMiddleware
 from mac_control.mandatory_audit_context import install_registration
 from mac_control.runtime_paths import DATA_ROOT
@@ -42,6 +42,9 @@ def make_server(*, include_mutations: bool = False, auth=None) -> FastMCP:
         maintenance_ops.register(mcp)
         attachment_import.register(mcp, remote=auth is not None)
         attachment_import.install_input_guard(mcp)
+        # Unconditional registration (spec rev.3 variant A): the handler itself
+        # refuses stdio calls without an authenticated context.
+        file_link.register(mcp)
     if include_mutations and background_native_ops.enabled():
         background_native_ops.register(mcp)
     return mcp

@@ -23,6 +23,9 @@ from datetime import datetime, timezone
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 
+from fastmcp.server.dependencies import get_access_token
+
+from .remote_auth import load_config
 from .runtime_paths import DATA_ROOT
 
 # --- Constants (REQ-003/006/007) ---
@@ -431,3 +434,66 @@ class FileLinkService:
             self.auditor.record("unknown_token", token_prefix8=prefix,
                                 outcome="404")
         return status, record
+
+
+# --- Tool registration (phase 02, REQ-001; owner decision: variant A) ---
+
+_service: FileLinkService | None = None
+
+
+def _get_service() -> FileLinkService:
+    """Process-wide singleton: the token store must survive across calls."""
+    global _service
+    if _service is None:
+        _service = FileLinkService()
+    return _service
+
+
+def _auth_gate() -> tuple[str, str]:
+    """Return ``(binding_id, public_url)`` or raise ``FileLinkError``.
+
+    Handler-level stdio gate (spec rev.3): a call without an authenticated
+    context never receives a link. ``public_url`` comes from ``load_config()``
+    (remote_auth.py), the same source as ``auth.base_url``.
+    """
+    try:
+        token = get_access_token()
+    except Exception:
+        token = None
+    if token is None:
+        raise FileLinkError(
+            "auth_unavailable",
+            "file_link requires an authenticated remote session; no link issued")
+    binding_id = binding_id_from_token(token)
+    try:
+        public_url = load_config()["public_url"].rstrip("/")
+    except Exception:
+        raise FileLinkError(
+            "auth_unavailable",
+            "Remote OAuth config with public_url is unavailable; no link issued")
+    return binding_id, public_url
+
+
+def register(mcp) -> None:
+    """Register ``file_link`` unconditionally; the handler gates stdio calls."""
+
+    @mcp.tool(name="file_link", annotations={
+        "readOnlyHint": False, "destructiveHint": False,
+        "idempotentHint": False, "openWorldHint": True})
+    def file_link(path: str, ttl_s: int | None = None, with_sha: bool = True) -> dict:
+        """Issue a one-time HTTPS download link for one local file.
+
+        Returns url ({public_url}/files/<token>), expires_at (ISO UTC),
+        size_bytes, sha256 (issue-time snapshot; null when with_sha=false)
+        and token_prefix8 for audit correlation. The token is single-use:
+        the first fetch consumes it, later fetches get 404. Only the
+        authenticated remote service issues links; stdio calls are refused.
+        """
+        binding_id, public_url = _auth_gate()
+        issued = _get_service().issue(path, binding_id=binding_id,
+                                      ttl_s=ttl_s, with_sha=with_sha)
+        return {"url": public_url + "/files/" + issued["token"],
+                "expires_at": issued["expires_at_iso"],
+                "size_bytes": issued["size_bytes"],
+                "sha256": issued["sha256"],
+                "token_prefix8": issued["token_prefix8"]}
