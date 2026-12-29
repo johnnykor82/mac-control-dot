@@ -3,7 +3,7 @@
 [Русская версия](TOOLS.ru.md) · [Installation](../README.md) · [Agent workspace convention](../AGENT_WORKSPACE_POLICY.md)
 
 
-The catalog describes the available product surface, not a promise that every tool works immediately after installation. Installed feature flags, local configuration, dependency availability, macOS permissions, and the selected MCP connection determine which tools are advertised and usable. The full 100-tool count (97 retained plus three HTTPS import tools) includes all seven optional native-background tools and the authenticated-only profile tool.
+The catalog describes the available product surface, not a promise that every tool works immediately after installation. Installed feature flags, local configuration, dependency availability, macOS permissions, and the selected MCP connection determine which tools are advertised and usable. The full 101-tool count (98 retained plus three HTTPS import tools) includes all seven optional native-background tools and the authenticated-only profile tool.
 
 ## How to read the catalog
 
@@ -201,7 +201,7 @@ See [error handling and recovery](TOOL_ARGUMENT_ERRORS.md): validation vs runtim
 
 ## Exact supported inventory / Точный список поддерживаемых инструментов
 
-All 97 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`.
+All 98 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`.
 
 | Tool | Read only | Required arguments (apart from audit_context) |
 |---|---|---|
@@ -217,6 +217,7 @@ All 97 names; the server supplies authoritative JSON schemas and optional featur
 | `chat_marker_issue` | True | — |
 | `custom_command` | False | operation |
 | `custom_query` | True | — |
+| `file_link` | False | path |
 | `fs_list` | True | — |
 | `fs_mkdir` | False | project, path |
 | `fs_move` | False | project, source, destination |
@@ -312,3 +313,18 @@ All 97 names; the server supplies authoritative JSON schemas and optional featur
 | `fs_import_status` | R | Query own transfer_id and verified result; no payload or signed URL returned |
 
 [Contract and usage](ATTACHMENT_IMPORT_SPEC.md); public HTTPS only; strict DNS/IP/TLS per redirect, no overwrite; actual updated-candidate Dot attachment/URL acceptance pending.
+## One-time file link / Одноразовая ссылка на файл
+
+| Tool | Mode | Purpose | Typical inputs / next step |
+|---|---|---|---|
+| `file_link` | W | Issue a one-time HTTPS download link for one local file: `file_link(path, ttl_s=None, with_sha=True)`. Returns url, expires_at, size_bytes, sha256 (issue-time snapshot; null when `with_sha=false`) and token_prefix8. | `path="/Users/you/Reports/q4.pdf", ttl_s=900` |
+
+Semantics:
+
+- **One-time HTTPS link.** The token is single-use: the first fetch consumes it and later fetches get 404.
+- **TTL.** Default 900 s. For files over 90 million bytes the TTL auto-scales to `size_bytes // 100_000` seconds; an explicit `ttl_s` is clamped to [60, 86400].
+- **Path policy.** Any absolute path minus a six-group denylist (workspace secrets, `~/.ssh`/`~/.gnupg`, Keychains, browser profile stores, `/etc` password files, service data). The path is expanded and resolved (realpath, symlink-safe) before the denylist check.
+- **Audit.** Events `issue`, `fetch_ok`, `fetch_fail`, `deny` are recorded; the full token is never logged — only `token_prefix8` for correlation.
+- **Connection binding.** The link is bound to the issuing connection (`binding_id`); it cannot be consumed from another connection.
+- **Stream limit.** At most 2 concurrent active streams per connection; a third concurrent fetch gets 429.
+- Only the authenticated remote service issues links; stdio calls are refused.

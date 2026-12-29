@@ -3,7 +3,7 @@
 [English version](TOOLS.md) · [Установка](../README.ru.md) · [Правила рабочей папки агента](../AGENT_WORKSPACE_POLICY.md)
 
 
-Каталог показывает возможности продукта, а не обещает доступность каждой операции сразу после установки. Набор объявленных и работающих инструментов зависит от настроек модулей, локальной конфигурации, установленных зависимостей, разрешений macOS и выбранного MCP-подключения. Полный набор из 100 включает 97 сохранённых и 3 инструмента импорта, в том числе семь опциональных фоновых нативных инструментов и get_profile только для авторизованного remote.
+Каталог показывает возможности продукта, а не обещает доступность каждой операции сразу после установки. Набор объявленных и работающих инструментов зависит от настроек модулей, локальной конфигурации, установленных зависимостей, разрешений macOS и выбранного MCP-подключения. Полный набор из 101 включает 98 сохранённых и 3 инструмента импорта, в том числе семь опциональных фоновых нативных инструментов и get_profile только для авторизованного remote.
 
 ## Как читать каталог
 
@@ -191,7 +191,7 @@ Mac Control автоматически находит MCP из настроек 
 
 ## Exact supported inventory / Точный список поддерживаемых инструментов
 
-All 97 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`.
+All 98 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`.
 
 | Tool | Read only | Required arguments (apart from audit_context) |
 |---|---|---|
@@ -207,6 +207,7 @@ All 97 names; the server supplies authoritative JSON schemas and optional featur
 | `chat_marker_issue` | True | — |
 | `custom_command` | False | operation |
 | `custom_query` | True | — |
+| `file_link` | False | path |
 | `fs_list` | True | — |
 | `fs_mkdir` | False | project, path |
 | `fs_move` | False | project, source, destination |
@@ -302,3 +303,19 @@ All 97 names; the server supplies authoritative JSON schemas and optional featur
 | `fs_import_status` | R | Query own transfer_id and verified result; no payload or signed URL returned |
 
 [Contract and usage](ATTACHMENT_IMPORT_SPEC.md); public HTTPS only; strict DNS/IP/TLS per redirect, no overwrite; actual updated-candidate Dot attachment/URL acceptance pending.
+
+## One-time file link / Одноразовая ссылка на файл
+
+| Tool | Mode | Purpose | Typical inputs / next step |
+|---|---|---|---|
+| `file_link` | W | Выдать одноразовую HTTPS-ссылку на скачивание одного локального файла: `file_link(path, ttl_s=None, with_sha=True)`. Возвращает url, expires_at, size_bytes, sha256 (снимок на момент выдачи; null при `with_sha=false`) и token_prefix8. | `path="/Users/you/Reports/q4.pdf", ttl_s=900` |
+
+Семантика:
+
+- **Одноразовая HTTPS-ссылка.** Токен одноразовый: первое скачивание его использует, повторные запросы получают 404.
+- **TTL.** По умолчанию 900 с. Для файлов больше 90 млн байт TTL автоматически масштабируется как `size_bytes // 100_000` секунд; явный `ttl_s` ограничивается диапазоном [60, 86400].
+- **Политика путей.** Любой абсолютный путь минус denylist из шести групп (секреты workspace, `~/.ssh`/`~/.gnupg`, Keychains, хранилища профилей браузеров, файлы паролей `/etc`, данные сервиса). Путь раскрывается (expanduser) и разрешается (realpath, безопасно к симлинкам) перед проверкой denylist.
+- **Аудит.** Записываются события `issue`, `fetch_ok`, `fetch_fail`, `deny`; полный токен не логируется — только `token_prefix8` для корреляции.
+- **Привязка к подключению.** Ссылка привязана к выдавшему подключению (`binding_id`); из другого подключения она не расходуется.
+- **Лимит стримов.** Не более 2 одновременных активных стримов на подключение; третий параллельный запрос получает 429.
+- Ссылки выдаёт только аутентифицированный удалённый сервис; вызовы по stdio отклоняются.
