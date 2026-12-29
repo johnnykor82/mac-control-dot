@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 from starlette.applications import Starlette
 from starlette.routing import Mount, Route
 
+from .file_link_route import create_file_link_route
+
 
 def service_prefix(public_url: str) -> str:
     """No accidental nested/doubled mount points or untrusted URL paths."""
@@ -36,5 +38,8 @@ def create_remote_app(server, public_url: str, *, middleware=None,
         discovery.append(Route(public_path, route.endpoint,
                                methods=sorted(route.methods) if route.methods else None,
                                name=route.name))
-    return Starlette(routes=[*discovery, Mount(prefix, app=app)],
+    # Sibling BEFORE the Mount: Mount(prefix, ...) would otherwise capture
+    # {prefix}/files/* (spec §8 invariant, SPEC-MACCONTROL-DOT-02 REQ-002).
+    file_link_route = create_file_link_route(prefix + "/files/{token}")
+    return Starlette(routes=[*discovery, file_link_route, Mount(prefix, app=app)],
                      lifespan=app.lifespan)
