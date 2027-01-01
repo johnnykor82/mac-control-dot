@@ -266,8 +266,13 @@ def record_profile_verification(*, provider: str, subject: object,
     override = os.environ.get("MAC_CONTROL_DATA_ROOT", "").strip()
     if not override:
         return
+    # A stable request id and the tool name keep the event a valid, searchable
+    # audit record (mclog AuditReader and metadata-only audit_search), without
+    # presenting it as a tool_start/tool_end or a user approval.
     event = {
         "event": "profile_verification",
+        "id": uuid.uuid4().hex,
+        "tool": "get_profile",
         "provider": provider,
         "subject_hash": (
             hashlib.sha256(str(subject).encode("utf-8", errors="replace")).hexdigest()[:16]
@@ -312,17 +317,29 @@ class AuditMiddleware(Middleware):
         # Capture actual MCP input arguments locally. Only the anonymized
         # conversation fingerprint (if supplied) is retained from client _meta.
         name = str(context.message.name)[:100]
-        arguments = attachment_audit_arguments(name, getattr(context.message, "arguments", None))
-        record = {
-            "event": "tool_start", "id": request_id, "tool": name,
-            "arguments": capture_arguments(arguments),
-            "argument_info": safe_argument_info(arguments),
-        }
-        purpose = extract_audit_context(arguments)
-        if purpose is not None:
-            record["audit_context"] = purpose
-            if "chat_marker" in purpose:
-                record["chat_marker"] = purpose["chat_marker"]
+        if name == "get_profile":
+            # OpenAI profile contract: an empty argument object is the only
+            # valid input. Log the server-side fact of the call and whether
+            # unexpected arguments were present (boolean only) — never their
+            # values, and never a caller-supplied audit_context, which would
+            # imitate consent before validation has run.
+            record = {
+                "event": "tool_start", "id": request_id, "tool": name,
+                "unexpected_arguments": bool(getattr(context.message, "arguments", None)),
+            }
+        else:
+            arguments = attachment_audit_arguments(
+                name, getattr(context.message, "arguments", None))
+            record = {
+                "event": "tool_start", "id": request_id, "tool": name,
+                "arguments": capture_arguments(arguments),
+                "argument_info": safe_argument_info(arguments),
+            }
+            purpose = extract_audit_context(arguments)
+            if purpose is not None:
+                record["audit_context"] = purpose
+                if "chat_marker" in purpose:
+                    record["chat_marker"] = purpose["chat_marker"]
         chat = conversation_ref(getattr(context.message, "meta", None))
         if chat:
             record["chat_ref"] = chat

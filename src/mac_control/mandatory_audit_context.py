@@ -2,8 +2,10 @@
 
 Context documents intent and the owner's stated authorization. It is NOT
 authorization: underlying tool and OAuth security checks remain unchanged.
-The single exemption is the OpenAI profile tool (meta "openai/profile"),
-which the platform contract requires to accept an empty argument object.
+The single exemption is the OpenAI profile tool: the resolved name must be
+exactly get_profile, carrying meta "openai/profile" and the read-only
+annotations the platform contract requires. The marker alone grants no
+opt-out; any other use is refused at registration.
 """
 from __future__ import annotations
 
@@ -111,6 +113,17 @@ def _wrapped_handler(handler):
     return guard
 
 
+_PROFILE_TOOL_NAME = "get_profile"
+# Read-only invariants of the OpenAI profile contract; the exemption is
+# valid only with all four exactly.
+_PROFILE_READ_ONLY_ANNOTATIONS = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+
+
 def install_registration(server, *, enforce_policy: bool = False) -> None:
     """Preserve audit schemas; enforce audited effects on production registries.
 
@@ -123,16 +136,34 @@ def install_registration(server, *, enforce_policy: bool = False) -> None:
 
     def tool_with_context(name_or_fn=None, **options):
         # OpenAI profile contract: the profile tool must accept an empty
-        # argument object, so it alone is registered without the mandatory
-        # audit_context wrapper. Its own OAuth/identity checks are unchanged.
+        # argument object. The exemption is bound strictly to the resolved
+        # tool name get_profile plus the marker plus read-only annotations;
+        # the marker alone is not an opt-out and is refused elsewhere.
         meta = options.get("meta")
-        profile_tool = isinstance(meta, dict) and meta.get("openai/profile") is True
-        if not profile_tool and isinstance(options.get("description"), str):
+        marker = isinstance(meta, dict) and meta.get("openai/profile") is True
+        if not marker and isinstance(options.get("description"), str):
             options["description"] += (
                 "\n\nSupply required audit_context(task_id, action, authorization_basis)"
                 " describing the task, action/targets/outcome and user's dated consent."
                 " Metadata is not permission to bypass authorization."
             )
+
+        def profile_exemption(handler):
+            if not marker:
+                return False
+            name = options.get("name") or (
+                name_or_fn if isinstance(name_or_fn, str) else handler.__name__
+            )
+            if name != _PROFILE_TOOL_NAME:
+                raise RuntimeError(
+                    "openai/profile marker is only allowed on get_profile")
+            annotations = options.get("annotations")
+            if not isinstance(annotations, dict) or any(
+                    annotations.get(key) is not value
+                    for key, value in _PROFILE_READ_ONLY_ANNOTATIONS.items()):
+                raise RuntimeError(
+                    "openai/profile marker requires read-only tool annotations")
+            return True
 
         def safe_options(handler):
             if not enforce_policy:
@@ -146,12 +177,12 @@ def install_registration(server, *, enforce_policy: bool = False) -> None:
 
         if callable(name_or_fn):
             handler = name_or_fn
-            if profile_tool:
+            if profile_exemption(handler):
                 return underlying(handler, **safe_options(handler))
             return underlying(_wrapped_handler(handler), **safe_options(handler))
 
         def register(handler):
-            if profile_tool:
+            if profile_exemption(handler):
                 return underlying(name_or_fn, **safe_options(handler))(handler)
             return underlying(name_or_fn, **safe_options(handler))(
                 _wrapped_handler(handler)

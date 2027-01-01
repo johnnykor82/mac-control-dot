@@ -59,6 +59,7 @@ class AuditReader:
     def reset(self):
         self.starts = {}
         self.ends = {}
+        self.server_events = {}
         self.positions = {}
         self.invalid = 0
 
@@ -76,6 +77,12 @@ class AuditReader:
             elif kind == "tool_end":
                 record.pop("result", None)
                 self.ends[ident] = (stamp, record)
+            elif kind == "profile_verification":
+                # Server-side identity verification of get_profile: a valid
+                # record type, kept separate from invocation rows so it is
+                # never counted as a call, a success or a consent.
+                record.pop("result", None)
+                self.server_events[ident] = (stamp, record)
         except (ValueError, KeyError, TypeError):
             self.invalid += 1
 

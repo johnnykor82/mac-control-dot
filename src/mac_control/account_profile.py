@@ -30,8 +30,15 @@ OUTPUT_SCHEMA = {
 }
 
 
-def _verified_profile() -> tuple[str, str]:
-    """Resolve actual verified provider and subject exactly once."""
+def _verified_profile(report=None) -> tuple[str, str]:
+    """Resolve actual verified provider and subject exactly once.
+
+    `report(provider, subject, status, resource_match)` is an optional
+    outcome sink used only by the get_profile path to record its server-side
+    verification event. Shared principal validation (authenticated_principal,
+    fs_import_* principals) passes no sink and records no event; the
+    identity/resource checks themselves are identical for every caller.
+    """
     token = get_access_token()
     subject = getattr(token, "subject", None)
     config = load_config()
@@ -45,29 +52,36 @@ def _verified_profile() -> tuple[str, str]:
                        and claims.get("aud") == resource
                        and str(claims.get("iss", "")).rstrip("/") == config["public_url"]
                        and getattr(token, "resource", None) == resource)
-        # Server-side verification event; not a user approval/consent record.
-        record_profile_verification(
-            provider="local", subject=subject,
-            status="verified" if identity_ok and resource_ok else "denied",
-            resource_match=resource_ok)
+        if report is not None:
+            # Server-side verification event; not a user approval/consent record.
+            report(provider="local", subject=subject,
+                   status="verified" if identity_ok and resource_ok else "denied",
+                   resource_match=resource_ok)
         if not (identity_ok and resource_ok):
             raise PermissionError("Authenticated local owner identity unavailable")
         return "local-owner", subject
     if not isinstance(subject, str) or not subject.isascii() or not subject.isdecimal():
-        record_profile_verification(provider="github", subject=subject,
-                                    status="denied", resource_match=None)
+        if report is not None:
+            report(provider="github", subject=subject,
+                   status="denied", resource_match=None)
         raise PermissionError("Authenticated GitHub profile identity unavailable")
     if subject not in config["github_allowed_ids"]:
-        record_profile_verification(provider="github", subject=subject,
-                                    status="denied", resource_match=None)
+        if report is not None:
+            report(provider="github", subject=subject,
+                   status="denied", resource_match=None)
         raise PermissionError("Authenticated GitHub profile not approved")
-    record_profile_verification(provider="github", subject=subject,
-                                status="verified", resource_match=None)
+    if report is not None:
+        report(provider="github", subject=subject,
+               status="verified", resource_match=None)
     return "github", subject
 
 
 def authenticated_profile() -> dict[str, str]:
-    _, subject = _verified_profile()
+    # The profile_verification event belongs to this get_profile path only;
+    # every other consumer of _verified_profile stays event-free.
+    def report(**outcome):
+        record_profile_verification(**outcome)
+    _, subject = _verified_profile(report=report)
     return {"id": subject}
 
 
