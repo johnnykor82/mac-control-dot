@@ -219,6 +219,72 @@ def attachment_audit_arguments(name: str, arguments):
     return result
 
 
+_AUDIT_LOGGERS: dict[str, logging.Logger] = {}
+
+
+def _ensure_audit_logger(log_dir: Path) -> logging.Logger:
+    """Owner-only JSONL audit logger shared by middleware and server events."""
+    key = str(Path(log_dir))
+    cached = _AUDIT_LOGGERS.get(key)
+    if cached is not None:
+        return cached
+    path = Path(log_dir)
+    if path.is_symlink():
+        raise RuntimeError("Refusing symlink audit directory")
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if path.stat().st_mode & 0o077:
+        raise PermissionError("Audit directory must be owner-only (0700)")
+    if hasattr(os, "getuid") and path.stat().st_uid != os.getuid():
+        raise PermissionError("Audit directory not owned by current user")
+    output = path / "audit.jsonl"
+    if output.is_symlink():
+        raise RuntimeError("Refusing symlink audit log")
+    logger = logging.getLogger("mac_control.mcp_audit." + key)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    handler = TimedRotatingFileHandler(
+        output, when="midnight", interval=1, backupCount=7,
+        utc=True, encoding="utf-8",
+    )
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.addHandler(handler)
+    output.chmod(0o600)
+    _AUDIT_LOGGERS[key] = logger
+    return logger
+
+
+def record_profile_verification(*, provider: str, subject: object,
+                                status: str, resource_match: bool | None) -> None:
+    """Server-side profile verification event in the owner-only audit JSONL.
+
+    Records only the outcome of provider identity/resource verification of an
+    authenticated profile call. It is NOT a user approval or consent record,
+    never accepts caller-supplied context, and never persists the full
+    subject or token. Written only when the owner-scoped audit data root is
+    explicitly configured; logging failures never break an authorized call.
+    """
+    override = os.environ.get("MAC_CONTROL_DATA_ROOT", "").strip()
+    if not override:
+        return
+    event = {
+        "event": "profile_verification",
+        "provider": provider,
+        "subject_hash": (
+            hashlib.sha256(str(subject).encode("utf-8", errors="replace")).hexdigest()[:16]
+            if subject is not None else None
+        ),
+        "status": status,
+        "resource_match": resource_match,
+    }
+    try:
+        _ensure_audit_logger(Path(override) / "logs").info(json.dumps({
+            "time_utc": datetime.now(timezone.utc).isoformat(),
+            **event,
+        }, ensure_ascii=False))
+    except (OSError, RuntimeError, ValueError):
+        pass
+
+
 class AuditMiddleware(Middleware):
     def __init__(self, log_dir: Path):
         self.log_dir = Path(log_dir)
@@ -227,29 +293,8 @@ class AuditMiddleware(Middleware):
     def _ensure_logger(self) -> logging.Logger:
         if self._logger is not None:
             return self._logger
-        path = self.log_dir
-        if path.is_symlink():
-            raise RuntimeError("Refusing symlink audit directory")
-        path.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if path.stat().st_mode & 0o077:
-            raise PermissionError("Audit directory must be owner-only (0700)")
-        if hasattr(os, "getuid") and path.stat().st_uid != os.getuid():
-            raise PermissionError("Audit directory not owned by current user")
-        output = path / "audit.jsonl"
-        if output.is_symlink():
-            raise RuntimeError("Refusing symlink audit log")
-        logger = logging.getLogger(f"mac_control.mcp_audit.{id(self)}")
-        logger.setLevel(logging.INFO)
-        logger.propagate = False
-        handler = TimedRotatingFileHandler(
-            output, when="midnight", interval=1, backupCount=7,
-            utc=True, encoding="utf-8",
-        )
-        handler.setFormatter(logging.Formatter("%(message)s"))
-        logger.addHandler(handler)
-        output.chmod(0o600)
-        self._logger = logger
-        return logger
+        self._logger = _ensure_audit_logger(self.log_dir)
+        return self._logger
 
     def _record(self, event: dict) -> None:
         # Logging failures should not break an already authorized MCP tool.

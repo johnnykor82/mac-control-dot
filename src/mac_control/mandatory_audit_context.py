@@ -2,6 +2,8 @@
 
 Context documents intent and the owner's stated authorization. It is NOT
 authorization: underlying tool and OAuth security checks remain unchanged.
+The single exemption is the OpenAI profile tool (meta "openai/profile"),
+which the platform contract requires to accept an empty argument object.
 """
 from __future__ import annotations
 
@@ -120,7 +122,12 @@ def install_registration(server, *, enforce_policy: bool = False) -> None:
         from .tool_annotation_policy import annotations_for
 
     def tool_with_context(name_or_fn=None, **options):
-        if isinstance(options.get("description"), str):
+        # OpenAI profile contract: the profile tool must accept an empty
+        # argument object, so it alone is registered without the mandatory
+        # audit_context wrapper. Its own OAuth/identity checks are unchanged.
+        meta = options.get("meta")
+        profile_tool = isinstance(meta, dict) and meta.get("openai/profile") is True
+        if not profile_tool and isinstance(options.get("description"), str):
             options["description"] += (
                 "\n\nSupply required audit_context(task_id, action, authorization_basis)"
                 " describing the task, action/targets/outcome and user's dated consent."
@@ -138,9 +145,14 @@ def install_registration(server, *, enforce_policy: bool = False) -> None:
             return updated
 
         if callable(name_or_fn):
-            return underlying(_wrapped_handler(name_or_fn), **safe_options(name_or_fn))
+            handler = name_or_fn
+            if profile_tool:
+                return underlying(handler, **safe_options(handler))
+            return underlying(_wrapped_handler(handler), **safe_options(handler))
 
         def register(handler):
+            if profile_tool:
+                return underlying(name_or_fn, **safe_options(handler))(handler)
             return underlying(name_or_fn, **safe_options(handler))(
                 _wrapped_handler(handler)
             )

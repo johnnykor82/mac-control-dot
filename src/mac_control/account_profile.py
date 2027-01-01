@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from fastmcp.server.dependencies import get_access_token
 
+from .audit_middleware import record_profile_verification
 from .remote_auth import load_config
 
 OUTPUT_SCHEMA = {
@@ -37,16 +38,31 @@ def _verified_profile() -> tuple[str, str]:
     if config.get("provider") == "local":
         claims = getattr(token, "claims", {})
         resource = config["public_url"] + "/mcp"
-        if (subject != config["owner_id"] or not isinstance(claims, dict)
-                or claims.get("provider") != "local" or claims.get("aud") != resource
-                or str(claims.get("iss", "")).rstrip("/") != config["public_url"]
-                or getattr(token, "resource", None) != resource):
+        identity_ok = (subject == config["owner_id"]
+                       and isinstance(claims, dict)
+                       and claims.get("provider") == "local")
+        resource_ok = (isinstance(claims, dict)
+                       and claims.get("aud") == resource
+                       and str(claims.get("iss", "")).rstrip("/") == config["public_url"]
+                       and getattr(token, "resource", None) == resource)
+        # Server-side verification event; not a user approval/consent record.
+        record_profile_verification(
+            provider="local", subject=subject,
+            status="verified" if identity_ok and resource_ok else "denied",
+            resource_match=resource_ok)
+        if not (identity_ok and resource_ok):
             raise PermissionError("Authenticated local owner identity unavailable")
         return "local-owner", subject
     if not isinstance(subject, str) or not subject.isascii() or not subject.isdecimal():
+        record_profile_verification(provider="github", subject=subject,
+                                    status="denied", resource_match=None)
         raise PermissionError("Authenticated GitHub profile identity unavailable")
     if subject not in config["github_allowed_ids"]:
+        record_profile_verification(provider="github", subject=subject,
+                                    status="denied", resource_match=None)
         raise PermissionError("Authenticated GitHub profile not approved")
+    record_profile_verification(provider="github", subject=subject,
+                                status="verified", resource_match=None)
     return "github", subject
 
 
