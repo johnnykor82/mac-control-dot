@@ -191,7 +191,7 @@ Mac Control автоматически находит MCP из настроек 
 
 ## Exact supported inventory / Точный список поддерживаемых инструментов
 
-All 98 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`.
+All 98 names; the server supplies authoritative JSON schemas and optional features depend on mode/permissions. Each operation requires `audit_context`, apart from the OpenAI profile tool `get_profile`, which accepts an empty argument object per the OpenAI profile contract.
 
 | Tool | Read only | Required arguments (apart from audit_context) |
 |---|---|---|
@@ -218,7 +218,7 @@ All 98 names; the server supplies authoritative JSON schemas and optional featur
 | `fs_stat` | True | project, path |
 | `fs_trash` | False | project, path, expected_sha256 |
 | `fs_write` | False | project, path, content |
-| `get_profile` | True | — |
+| `get_profile` | True | — (no `audit_context`; empty object per OpenAI profile contract) |
 | `git_branches` | True | project |
 | `git_commit` | False | project, message |
 | `git_create_branch` | False | project, name |
