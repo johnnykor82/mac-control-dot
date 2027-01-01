@@ -41,7 +41,12 @@ class DotProductTests(unittest.TestCase):
                     expected=json.loads(json.dumps(expected));expected['properties'].pop('with_chatbridge')
                 self.assertEqual(tool.parameters,expected)
                 self.assertEqual(tool.output_schema,BASE[name]['output_schema'])
-                self.assertIn('audit_context',tool.parameters['required'])
+                if name=='get_profile':
+                    # OpenAI profile contract: empty argument object, no audit_context.
+                    self.assertEqual(tool.parameters['properties'],{})
+                    self.assertNotIn('audit_context',tool.parameters.get('required',[]))
+                else:
+                    self.assertIn('audit_context',tool.parameters['required'])
     def test_nested_inventory_and_permissions(self):
         actual=inspect_existing_handlers()
         expected={k:v for k,v in BASE.items() if k in KEEP and v['nested'] is not None}

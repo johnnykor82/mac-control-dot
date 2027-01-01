@@ -31,8 +31,6 @@ from scripts.dev_mcp_server import make_server
 OWNER = "98ad0f1f-0c55-43c5-b8e3-dc387b393a46"
 PUBLIC = "https://local-oauth.example.test"
 HEADERS = {"Accept": "application/json,text/event-stream"}
-AUDIT = {"task_id": "LOCAL-OAUTH-TEST", "action": "Verify synthetic authorized profile",
-         "authorization_basis": "Owner approved isolated test fixture"}
 
 
 class SyntheticKey:
@@ -349,10 +347,17 @@ class HttpFixture(unittest.TestCase):
             with patch("mac_control.account_profile.load_config",return_value={
                 "provider":"local","owner_id":OWNER,"public_url":PUBLIC}):
                 r=c.post("/mcp",json={"jsonrpc":"2.0","id":2,"method":"tools/call","params":{
-                    "name":"get_profile","arguments":{"audit_context":AUDIT}}},headers=headers)
+                    "name":"get_profile","arguments":{}}},headers=headers)
             self.assertEqual(r.status_code,200)
             self.assertIn(OWNER,r.text)
             self.assertNotIn(access,r.text)
+            body=r.text.lstrip()
+            message=json.loads(body) if body.startswith("{") else json.loads(
+                next(line[5:].strip() for line in r.text.splitlines()
+                     if line.startswith("data:")))
+            result=message["result"]
+            self.assertFalse(result.get("isError",False))
+            self.assertEqual(result["structuredContent"]["id"],OWNER)
             refresh={"grant_type":"refresh_token","client_id":client,
                      "resource":PUBLIC+"/mcp","refresh_token":tokens["refresh_token"]}
             r=c.post("/token",data=refresh)

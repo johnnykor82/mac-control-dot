@@ -58,7 +58,11 @@ class ToolAnnotationTrustTests(TestCase):
                 self.assertTrue(all(type(data.get(name)) is bool for name in SNAKE), tool.name)
                 expected = TOOL_ANNOTATIONS[tool.name]
                 self.assertEqual({k: data[s] for k, s in zip(FIELDS, SNAKE)}, dict(expected))
-                self.assertIn("audit_context", tool.parameters["properties"])
+                if tool.name == "get_profile":
+                    # OpenAI profile contract: empty argument object, no audit_context.
+                    self.assertEqual(tool.parameters["properties"], {})
+                else:
+                    self.assertIn("audit_context", tool.parameters["properties"])
 
     def test_registration_rejects_unknown_policy_tool(self):
         from fastmcp import FastMCP
