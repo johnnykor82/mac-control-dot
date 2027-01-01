@@ -280,6 +280,41 @@ class MacLogTests(unittest.TestCase):
         self.assertFalse(mclog.is_error({"status": "ok"}))
         self.assertTrue(mclog.is_error({"status": "error"}))
 
+    def test_profile_verification_line_is_valid_not_invalid(self):
+        # R-01 regression: the real profile_verification line written by the
+        # server is a valid audit record — not malformed, not an invocation
+        # row, never counted as a call/success/consent. Invocation rows and
+        # genuinely malformed lines keep their previous behavior.
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from mac_control import account_profile
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.dict(os.environ, {"MAC_CONTROL_DATA_ROOT": str(root)}), \
+                    patch.object(account_profile, "get_access_token",
+                                 return_value=SimpleNamespace(subject="12345678")), \
+                    patch.object(account_profile, "load_config",
+                                 return_value={"github_allowed_ids": ["12345678"]}):
+                account_profile.authenticated_profile()
+            active = root / "logs" / "audit.jsonl"
+            with active.open("a") as f:
+                f.write(event("a", "tool_start") + event("a", "tool_end", "ok"))
+                # A line without an id stays invalid, exactly as before.
+                f.write('{"time_utc": "2026-10-24T12:31:00+00:00",'
+                        ' "event": "tool_start"}\n')
+            reader = mclog.AuditReader()
+            rows, bad = reader.refresh(root / "logs")
+            self.assertEqual((len(rows), bad), (1, 1))
+            self.assertEqual(rows[0]["status"], "ok")
+            self.assertEqual([e["event"] for _, e in reader.server_events.values()],
+                             ["profile_verification"])
+            _, record = next(iter(reader.server_events.values()))
+            self.assertEqual(record["tool"], "get_profile")
+            self.assertEqual(record["status"], "verified")
+            self.assertTrue(record["id"])
+            self.assertNotIn("12345678", json.dumps(record))
+
 
 if __name__ == "__main__":
     unittest.main()

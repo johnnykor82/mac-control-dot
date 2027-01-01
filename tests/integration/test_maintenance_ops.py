@@ -200,6 +200,30 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(result['matches'][0]['tool'], 'fs_read')
         self.assertEqual(self.tools['audit_search'](contains='never-return')['matches'], [])
 
+    def test_audit_search_correlates_profile_verification_events(self):
+        # R-01 regression: the server-side get_profile verification event is
+        # found by audit_search(tool='get_profile') as a metadata-only record,
+        # without promoting it to a consent or tool-success entry.
+        import os
+        from unittest.mock import patch
+        from mac_control.audit_middleware import record_profile_verification
+        # The production audit directory is owner-only (0700), as enforced by
+        # the audit logger; match that here instead of the fixture default.
+        self.logs.chmod(0o700)
+        with patch.dict(os.environ, {'MAC_CONTROL_DATA_ROOT': str(self.data)}):
+            record_profile_verification(provider='github', subject='12345678',
+                                        status='verified', resource_match=None)
+        result = self.tools['audit_search'](tool='get_profile')
+        self.assertEqual(len(result['matches']), 1)
+        match = result['matches'][0]
+        self.assertEqual(match['event'], 'profile_verification')
+        self.assertEqual(match['status'], 'verified')
+        self.assertTrue(match['id'])
+        # Metadata-only shape: verification payload fields are not re-exposed.
+        self.assertNotIn('subject_hash', match)
+        self.assertNotIn('provider', match)
+        self.assertNotIn('12345678', json.dumps(result))
+
     def test_service_logs_are_allowlisted_scrubbed_and_symlink_safe(self):
         (self.logs / 'remote-mcp.stderr.log').write_text('password="secret with spaces"\nAuthorization: Bearer opaque-token\nclient_secret=hidden\nghp_abcdefghijklmnop\n-----BEGIN ' + 'PRIVATE KEY-----\nbase64-private-material\n-----END PRIVATE KEY-----\n')
         result = self.tools['read_service_log']('stderr')
